@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Chakra+Petch:wght@400;500;600;700&family=Press+Start+2P&family=VT323&family=Caveat:wght@500;700&family=Quicksand:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Chakra+Petch:wght@400;500;600;700&family=Press+Start+2P&family=VT323&family=Caveat:wght@500;700&family=Quicksand:wght@500;600;700&family=Bangers&family=Cinzel:wght@600;800&family=Special+Elite&family=Shippori+Mincho:wght@600;800&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -41,6 +41,10 @@ body { font-family: var(--font-body); background: var(--bg); }
 .font-lcd { font-family: "VT323", monospace; }
 .font-hand { font-family: "Caveat", cursive; }
 .font-soft { font-family: "Quicksand", system-ui, sans-serif; }
+.font-comic { font-family: "Bangers", "Chakra Petch", sans-serif; letter-spacing: 0.04em; }
+.font-cinzel { font-family: "Cinzel", Georgia, serif; }
+.font-type { font-family: "Special Elite", "Courier New", monospace; }
+.font-mincho { font-family: "Shippori Mincho", Georgia, serif; }
 .led { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; }
 .pixelated { image-rendering: pixelated; }
 

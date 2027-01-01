@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
-  AudioWaveform, Blocks, BrickWall, Bug, Coins, Droplets, Flashlight, FlipHorizontal2,
-  Gamepad2, Ghost, LayoutGrid, Medal, Orbit, Radar, Rocket, Sparkles,
-  Trash2, Trophy, Volume2, VolumeX, Worm, type LucideIcon,
+  AudioWaveform, Biohazard, Blocks, BrickWall, Bug, Coins, Contrast, Crosshair, Droplets,
+  Flashlight, FlipHorizontal2, Gamepad2, Ghost, LayoutGrid, Magnet, Medal, Orbit, Origami,
+  Palette, Radar, Rewind, Rocket, Sparkles, SunMoon, Target, Trash2, Trophy, Volume2,
+  VolumeX, Waves, Wind, Worm, type LucideIcon,
 } from "lucide-react";
 import { api } from "./api";
 import { setSoundOn, type GameId } from "./games/shared";
@@ -21,6 +22,17 @@ import { InkSplit } from "./games/InkSplit";
 import { GlitchRunner } from "./games/GlitchRunner";
 import { SoundSurfer } from "./games/SoundSurfer";
 import { TimeGhost } from "./games/TimeGhost";
+import { PaperFold } from "./games/PaperFold";
+import { ColourThief } from "./games/ColourThief";
+import { MagnetMaze } from "./games/MagnetMaze";
+import { TideTurner } from "./games/TideTurner";
+import { ShadowMatch } from "./games/ShadowMatch";
+import { WindRider } from "./games/WindRider";
+import { NightShift } from "./games/NightShift";
+import { ReverseRunner } from "./games/ReverseRunner";
+import { HitArrows } from "./games/HitArrows";
+import { VectorStrike } from "./games/VectorStrike";
+import { DeadEnd } from "./games/DeadEnd";
 
 interface GameMeta {
   id: GameId; name: string; genre: string; tagline: string; accent: string;
@@ -171,6 +183,127 @@ const GAMES: GameMeta[] = [
       "The ahead/behind readout converts the x-distance between you and the ghost into seconds at track speed.",
     ],
   },
+  {
+    id: "fold", name: "Paper Fold", genre: "Fold the level", accent: "#e0654a", icon: Origami,
+    tagline: "Fold the page in half, ride the paper across.",
+    controls: "← → move, Space jump, F fold",
+    tech: ["Canvas 2D", "Mirrored coordinates", "One-way platforms", "Level design"],
+    how: [
+      "Folding mirrors every right-half platform onto the left — the level geometry is one list, drawn two ways.",
+      "Standing on a folded platform when you unfold carries you to its real position: the paper is the transport.",
+      "The goal gate only counts unfolded, so every level ends with one last, committed unfold.",
+    ],
+  },
+  {
+    id: "thief", name: "Colour Thief", genre: "Steal the colour", accent: "#ff3b6b", icon: Palette,
+    tagline: "Steal colour to open doors. Grey the world.",
+    controls: "Drag, pad, or WASD",
+    tech: ["Canvas 2D", "Colour interpolation", "Circle–rect collision", "Patrol AI"],
+    how: [
+      "Every colour in the room is mixed toward grey by a factor that grows with each theft — the world literally drains.",
+      "Doors desaturate slower than the walls, so they stay readable just long enough to be unfair.",
+      "Movement collides axis-by-axis, which is what lets you slide along walls instead of sticking to them.",
+    ],
+  },
+  {
+    id: "magnet", name: "Magnet Maze", genre: "Indirect control", accent: "#5ab4ff", icon: Magnet,
+    tagline: "You can't steer. The magnets decide.",
+    controls: "Tap magnets, or keys 1–4",
+    tech: ["Canvas 2D", "Inverse-square forces", "Velocity damping", "Circle–rect physics"],
+    how: [
+      "Each magnet pulls or pushes with an inverse-square force, capped so close passes slingshot instead of exploding.",
+      "Damping is exponential — the orb glides like it's on ice, so braking means flipping a magnet to PUSH.",
+      "Wall collisions push the orb out along the smallest axis and reflect its velocity, blueprint-style.",
+    ],
+  },
+  {
+    id: "tide", name: "Tide Turner", genre: "Timed platformer", accent: "#2a9db8", icon: Waves,
+    tagline: "The tide rises and falls. Time every jump.",
+    controls: "← → move, Space jump",
+    tech: ["Canvas 2D", "Sine tide cycle", "Moving platforms", "Ukiyo-e rendering"],
+    how: [
+      "Water level and raft height are both sine waves on the same clock, so the whole level breathes together.",
+      "Standing on a raft adds the raft's per-frame movement to yours — you ride the tide, not just the platform.",
+      "Later shores shorten the tide period, so the window for each jump keeps shrinking.",
+    ],
+  },
+  {
+    id: "shadow", name: "Shadow Match", genre: "Light & shadow", accent: "#f5c86b", icon: Contrast,
+    tagline: "You move the lamp. The shadow obeys.",
+    controls: "Drag the lamp, Space to lock",
+    tech: ["Canvas 2D", "Projective scaling", "Similarity scoring", "Pointer Events"],
+    how: [
+      "Shadow scale is inversely proportional to lamp distance — the same maths as a real projector.",
+      "Lamp height maps to shadow offset, so two lamp axes control the two things the outline asks for.",
+      "The match percentage is a weighted error over scale and offset; 80% is the lock-in threshold.",
+    ],
+  },
+  {
+    id: "wind", name: "Wind Rider", genre: "Gust gliding", accent: "#38bdf8", icon: Wind,
+    tagline: "No steering. Catch gusts, dodge storms.",
+    controls: "Hold to spread wings",
+    tech: ["Canvas 2D", "Updraft zones", "Air resistance", "Procedural spawns"],
+    how: [
+      "One input — wings open or folded — changes your gravity; inside a gust it flips sign and lifts you.",
+      "Air resistance is a velocity multiplier per second, which caps both climb and dive at readable speeds.",
+      "Gust columns and storm clouds spawn on independent timers, so safe air is never guaranteed.",
+    ],
+  },
+  {
+    id: "night", name: "Night Shift", genre: "Rules flip", accent: "#818cf8", icon: SunMoon,
+    tagline: "Every 10 seconds, day flips to night.",
+    controls: "← → move, Space jump",
+    tech: ["Canvas 2D", "Gravity reversal", "Phase-solid platforms", "Colour blending"],
+    how: [
+      "One boolean — night — flips gravity, which platforms are solid, and which spikes are deadly, all at once.",
+      "The sky crossfades by interpolating RGB triples, so dawn and dusk are the same code path.",
+      "A short invulnerability window after each flip stops the fall itself from being the killer.",
+    ],
+  },
+  {
+    id: "reverse", name: "Reverse Runner", genre: "Race backwards", accent: "#7dd3fc", icon: Rewind,
+    tagline: "Run it, rewind it, dodge your own ghost.",
+    controls: "Tap / Space to jump ×2",
+    tech: ["Canvas 2D", "Replay recording", "VHS effects", "Interpolation"],
+    how: [
+      "Your outward run is sampled 20 times a second; the return leg replays it forwards, straight at you.",
+      "Ghost collision uses the same stumble system as obstacles — jumping over yourself is a real strategy.",
+      "The VHS look is layered: scanlines, a drifting tracking band, and red/cyan chromatic fringes.",
+    ],
+  },
+  {
+    id: "arrows", name: "Hit the Arrows", genre: "Archery", accent: "#e8a13a", icon: Target,
+    tagline: "Aim, draw, loose — six levels, three difficulties.",
+    controls: "Drag to aim, hold to draw",
+    tech: ["Canvas 2D", "Projectile physics", "Wind drift", "Ring scoring"],
+    how: [
+      "Arrows are true projectiles: gravity pulls them down, wind pushes them sideways, power sets launch speed.",
+      "Scoring reads where the arrow crosses the target plane, graded by ring from 2 to a 10-point bullseye.",
+      "Difficulty scales target size, wind strength and sway — and pays a bonus for choosing the hard life.",
+    ],
+  },
+  {
+    id: "shooter", name: "Vector Strike", genre: "Shooting", accent: "#4ade80", icon: Crosshair,
+    tagline: "Wireframe waves. Hold fire, keep flying.",
+    controls: "Drag to fly, hold FIRE",
+    tech: ["Canvas 2D", "Vector rendering", "Wave spawning", "Particle explosions"],
+    how: [
+      "Everything is stroked polylines with a glow pass — the 1980 vector-monitor look, no sprites at all.",
+      "Three enemy types: sine-drifting drones, flapping weavers, and armoured carriers with HP pips.",
+      "Enemies lead their shots at your current position, so constant movement is the real armour.",
+    ],
+  },
+  {
+    id: "zombie", name: "Dead End", genre: "Zombie survival", accent: "#a3b86b", icon: Biohazard,
+    tagline: "Last one standing. Survive the horde.",
+    controls: "Drag / WASD move, hold FIRE",
+    tech: ["Canvas 2D", "Steering + separation", "Wave system", "Auto-aim"],
+    how: [
+      "Zombies steer toward you with a separation force, so the horde surrounds instead of stacking into one blob.",
+      "Firing auto-aims at the nearest zombie — your job is positioning and reload timing, not crosshair work.",
+      "Walkers, fast runners and tank brutes join across waves, with medkit drops to keep runs alive.",
+    ],
+  },
 ];
 
 export function App() {
@@ -238,7 +371,7 @@ export function App() {
         <header className="pt-8 text-center sm:pt-12">
           <div className="mb-3 flex items-center justify-center gap-2 text-[#fbbf24]">
             <Coins size={18} />
-            <span className="text-xs font-bold tracking-[0.3em]">INSERT COIN · 13 CABINETS · NO QUARTERS NEEDED</span>
+            <span className="text-xs font-bold tracking-[0.3em]">INSERT COIN · 24 CABINETS · NO QUARTERS NEEDED</span>
             <Coins size={18} />
           </div>
           <h1 className="font-display text-4xl font-black leading-tight sm:text-6xl">
@@ -246,7 +379,7 @@ export function App() {
             <span className="text-[#f471b5]" style={{ textShadow: "0 0 32px #f471b588" }}>ARCADE</span>
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-[15px] text-[#c9c6ee]">
-            Thirteen modern web games, built with Canvas, React and the Web Audio API — playable right here,
+            Twenty-four modern web games, built with Canvas, React and the Web Audio API — playable right here,
             with your high scores saved between visits.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -265,7 +398,7 @@ export function App() {
         </header>
 
         {/* Cabinet selector */}
-        <section aria-label="Choose a game" className="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <section aria-label="Choose a game" className="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {GAMES.map((g) => {
             const Icon = g.icon;
             const b = bestByGame.get(g.id);
@@ -318,6 +451,17 @@ export function App() {
           {selected === "glitch" && <GlitchRunner key="glitch" accent={meta.accent} best={best} onScore={onScore} />}
           {selected === "surfer" && <SoundSurfer key="surfer" accent={meta.accent} best={best} onScore={onScore} />}
           {selected === "ghost" && <TimeGhost key="ghost" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "fold" && <PaperFold key="fold" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "thief" && <ColourThief key="thief" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "magnet" && <MagnetMaze key="magnet" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "tide" && <TideTurner key="tide" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "shadow" && <ShadowMatch key="shadow" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "wind" && <WindRider key="wind" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "night" && <NightShift key="night" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "reverse" && <ReverseRunner key="reverse" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "arrows" && <HitArrows key="arrows" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "shooter" && <VectorStrike key="shooter" accent={meta.accent} best={best} onScore={onScore} />}
+          {selected === "zombie" && <DeadEnd key="zombie" accent={meta.accent} best={best} onScore={onScore} />}
         </section>
 
         {/* Under the hood + scoreboard */}

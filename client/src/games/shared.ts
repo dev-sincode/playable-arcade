@@ -1,6 +1,8 @@
 export type GameId =
   | "breaker" | "blockfall" | "snake" | "merge" | "runner"
-  | "echo" | "orbit" | "lantern" | "mirror" | "ink" | "glitch" | "surfer" | "ghost";
+  | "echo" | "orbit" | "lantern" | "mirror" | "ink" | "glitch" | "surfer" | "ghost"
+  | "fold" | "thief" | "magnet" | "tide" | "shadow" | "wind" | "night" | "reverse"
+  | "arrows" | "shooter" | "zombie";
 
 export interface GameProps {
   accent: string;
@@ -52,6 +54,19 @@ export const sfx = {
   bass: (f: number) => beep(f, 0.16, "triangle", 0.055),
   split: () => { beep(500, 0.08, "sine", 0.05); setTimeout(() => beep(750, 0.08, "sine", 0.05), 60); },
   mergeBack: () => { beep(750, 0.08, "sine", 0.05); setTimeout(() => beep(500, 0.1, "sine", 0.05), 60); },
+  fold: () => { beep(392, 0.1, "triangle", 0.05); setTimeout(() => beep(587, 0.12, "triangle", 0.05), 80); },
+  steal: () => { beep(1047, 0.07, "sine", 0.05); setTimeout(() => beep(784, 0.1, "sine", 0.05), 70); },
+  door: () => { beep(262, 0.14, "triangle", 0.06); setTimeout(() => beep(523, 0.14, "triangle", 0.05), 110); },
+  magnet: () => beep(196, 0.16, "sawtooth", 0.035),
+  splash: () => { beep(300, 0.12, "sine", 0.05); setTimeout(() => beep(180, 0.16, "sine", 0.045), 70); },
+  gust: () => beep(523, 0.22, "sine", 0.035),
+  flip: () => { beep(880, 0.08, "triangle", 0.05); setTimeout(() => beep(440, 0.12, "triangle", 0.05), 80); },
+  rewind: () => { [1200, 900, 600, 400].forEach((f, i) => setTimeout(() => beep(f, 0.06, "square", 0.03), i * 55)); },
+  bow: () => beep(220, 0.18, "sawtooth", 0.025),
+  arrowHit: () => { beep(1568, 0.09, "sine", 0.055); setTimeout(() => beep(2093, 0.14, "sine", 0.05), 70); },
+  shoot: () => beep(1180, 0.05, "square", 0.028),
+  boom: () => { beep(90, 0.22, "sawtooth", 0.07); setTimeout(() => beep(55, 0.28, "triangle", 0.07), 60); },
+  groan: () => beep(98, 0.3, "sawtooth", 0.04),
 };
 
 export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

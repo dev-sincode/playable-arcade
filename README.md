@@ -1,6 +1,6 @@
 # Playable Arcade
 
-A playable arcade of 13 web games you can play right in the browser, with saved high scores.
+A playable arcade of 24 web games you can play right in the browser, with saved high scores.
 
 Built with plain web tech — HTML, CSS, JavaScript/TypeScript and HTML5 Canvas, with a ~60fps game loop, Web Audio synthesized sound (with a mute toggle), and keyboard / mouse / touch input. Each cabinet has an “Under the hood” panel explaining how that game works.
 
@@ -21,6 +21,17 @@ Built with plain web tech — HTML, CSS, JavaScript/TypeScript and HTML5 Canvas,
 | Glitch Runner | Pixel art with CRT scanlines | Gravity flips, swapped controls, screen tears |
 | Sound Surfer | Neon synthwave | 112 BPM beat — the terrain is generated from the beat |
 | Time Ghost | Soft pastel | Race the track, then race your own ghost from the last run |
+| Paper Fold | Origami paper | Fold the level in half to bring far-apart platforms together, then unfold to cross |
+| Colour Thief | Pop-art comic | Steal colour from the world to open matching doors — the more you steal, the greyer the level gets |
+| Magnet Maze | Blueprint | You can't move directly — magnets pull and push the orb |
+| Tide Turner | Ukiyo-e tide | The tide rises and falls on a timer; time your jumps to the water |
+| Shadow Match | Noir shadow theatre | Control the shadow, not the character — move the light to stretch and fit it through gaps |
+| Wind Rider | Sky gliding | No steering — catch gusts to lift and glide, dodge storms between them |
+| Night Shift | Day/night split | Every 10 seconds day flips to night and the rules flip with it |
+| Reverse Runner | VHS rewind | Run the track, then run it backwards while your own ghost becomes the obstacle |
+| Hit the Arrows | Archery | Hit the target with arrows — 6 levels, Easy / Normal / Hard, with wind and a swaying target |
+| Vector Strike | Wireframe | Shooting game — waves of wireframe enemies |
+| Dead End | Top-down survival | Zombie survival — waves, runners and brutes, with a flashlight cone |
 
 The neon lobby ties the cabinets together; each game’s HUD, start / game-over overlay and buttons are dressed in that game’s own style. Gameplay, controls and sounds are unchanged across the styles.
 
