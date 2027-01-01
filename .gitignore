@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.bun-cache/
+
+# Build output
+client/dist/
+server/dist/
+.space-build/
+.space-build-cloudflare/
+.space-build-cvm/
+*.tsbuildinfo
+.tsbuildinfo.*
+
+# App data (scores live in the hosted space's database, not in git)
+app.db
+app.db-*
+*.sqlite
+*.sqlite-*
+
+# Audits and harness artefacts
+audits/
+.harness/
+
+# OS / editor
+.DS_Store
+*.local
