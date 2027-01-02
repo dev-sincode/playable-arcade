@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Anchor } from "lucide-react";
 import { sfx, type GameProps } from "./shared";
-import { Hud, Overlay } from "./ui";
+import { HoldButton, Hud, Overlay } from "./ui";
 
 const W = 640, H = 440;
 interface Well { x: number; y: number; r: number; hue: string }
@@ -270,28 +270,36 @@ export function OrbitDodge({ accent, best, onScore }: GameProps) {
   }, [grab, release]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="minimal" items={[
         { label: "SCORE", value: hud.score },
         { label: "STARS", value: hud.stars, color: "#fde68a" },
         { label: "HULL", value: "○".repeat(hud.hull) || "—", color: "#f9a8d4" },
         { label: "BEST", value: Math.max(best, hud.score), color: "#94a3b8" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-[28px] border border-white/15 bg-[#0b1020]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-[28px] border border-white/15 bg-[#0b1020]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Orbit Dodge game board"
           className="block h-auto w-full touch-none select-none"
-          onPointerDown={(e) => { e.preventDefault(); grab(); }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            // Capture so a thumb sliding off the board mid-swing doesn't
+            // drop the tether; up/cancel still release exactly once.
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+            grab();
+          }}
           onPointerUp={release} onPointerLeave={release} onPointerCancel={release} />
         {phase === "ready" && <Overlay theme="minimal" accent={accent} title="ORBIT DODGE" sub="You can't steer — you slingshot. Hold to tether to the nearest gravity well and swing around it, release to fling off. Collect stars, dodge the debris, don't kiss a planet." actionLabel="Insert coin · Launch" onAction={start} />}
         {phase === "over" && <Overlay theme="minimal" accent={accent} title="HULL BREACH" sub={`Score ${hud.score} with ${hud.stars} stars collected. Gravity always wins eventually.`} actionLabel="Launch again" onAction={start} />}
       </div>
-      <button type="button" aria-label="Hold to tether, release to slingshot"
-        onPointerDown={(e) => { e.preventDefault(); grab(); }}
-        onPointerUp={release} onPointerLeave={release} onPointerCancel={release}
-        className="mx-auto flex h-16 w-full max-w-[640px] items-center justify-center gap-2 rounded-full border border-white/30 bg-transparent text-sm font-medium tracking-[0.18em] text-white transition active:bg-white/10">
-        <Anchor size={20} /> HOLD TO TETHER · RELEASE TO SLINGSHOT
-      </button>
-      <p className="text-center text-xs font-light tracking-wide text-[#64748b]">Hold Space, press the board, or hold the button — longer swings charge a faster fling</p>
+      <div className="game-pads mx-auto flex w-full max-w-[640px]">
+        <HoldButton theme="minimal" label="Hold to tether, release to slingshot" wide
+          onHold={(held) => { if (held) grab(); else release(); }}>
+          <span className="inline-flex items-center gap-2 px-2 text-center text-sm font-medium tracking-[0.18em]">
+            <Anchor size={20} /> HOLD TO TETHER · RELEASE TO SLINGSHOT
+          </span>
+        </HoldButton>
+      </div>
+      <p className="game-hint text-center text-xs font-light tracking-wide text-[#64748b]">Hold the button or the board, release to slingshot — longer swings charge a faster fling · Space also works</p>
     </div>
   );
 }

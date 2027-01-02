@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Crosshair } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Crosshair, RotateCcw } from "lucide-react";
 import { roundRect, sfx, type GameProps } from "./shared";
-import { HoldButton, Hud, Overlay } from "./ui";
+import { HoldButton, Hud, Overlay, PadButton } from "./ui";
 
 const W = 640, H = 360;
 
@@ -20,6 +20,10 @@ export function DeadEnd({ accent, best, onScore }: GameProps) {
   const reported = useRef(false);
   const keys = useRef({ left: false, right: false, up: false, down: false, fire: false });
   const pointer = useRef<{ x: number; y: number } | null>(null);
+  // Touch/pen drag is relative: remember where the finger landed and where
+  // the survivor was, then target = survivor start + finger delta, so the
+  // finger never has to sit on top of the survivor. Mouse stays absolute.
+  const drag = useRef<{ id: number; startX: number; startY: number; targetX: number; targetY: number } | null>(null);
   const st = useRef({
     x: W / 2, y: H / 2, face: 0, hp: 100, score: 0, kills: 0, wave: 1,
     zombies: [] as Zombie[], bullets: [] as Bullet[], splats: [] as Splat[],
@@ -45,6 +49,12 @@ export function DeadEnd({ accent, best, onScore }: GameProps) {
     setHud({ wave: 1, left: s.toSpawn, hp: 100, ammo: "12", score: 0 });
     setPhase("playing");
   }, [startWave]);
+
+  // Early reload, shared by the R key and the RELOAD touch button.
+  const reload = useCallback(() => {
+    const s = st.current;
+    if (s.reloadIn <= 0 && s.ammo < 12) s.reloadIn = 1.15;
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current; if (!canvas) return;
@@ -383,29 +393,58 @@ export function DeadEnd({ accent, best, onScore }: GameProps) {
         keys.current.fire = v;
         if (v && !e.repeat && phaseRef.current !== "playing") start();
       }
-      if ((e.key === "r" || e.key === "R") && v) {
-        const s = st.current;
-        if (s.reloadIn <= 0 && s.ammo < 12) s.reloadIn = 1.15;
-      }
+      if ((e.key === "r" || e.key === "R") && v) reload();
     };
     const down = (e: KeyboardEvent) => set(e, true);
     const up = (e: KeyboardEvent) => set(e, false);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
-  }, [start]);
+  }, [start, reload]);
 
-  const toGame = (e: React.PointerEvent) => {
+  const toGame = (e: React.PointerEvent): { x: number; y: number } | null => {
     const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    pointer.current = {
+    if (!rect) return null;
+    return {
       x: ((e.clientX - rect.left) / rect.width) * W,
       y: ((e.clientY - rect.top) / rect.height) * H,
     };
   };
 
+  const onDragStart = (e: React.PointerEvent) => {
+    e.preventDefault();
+    if (drag.current) return; // one steering finger; FIRE/RELOAD are separate pads
+    const p = toGame(e); if (!p) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+    if (e.pointerType === "mouse") {
+      drag.current = { id: e.pointerId, startX: p.x, startY: p.y, targetX: p.x, targetY: p.y };
+      pointer.current = p;
+    } else {
+      drag.current = {
+        id: e.pointerId, startX: p.x, startY: p.y,
+        targetX: st.current.x, targetY: st.current.y,
+      };
+      pointer.current = { x: st.current.x, y: st.current.y };
+    }
+  };
+
+  const onDragMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const p = toGame(e); if (!p) return;
+    pointer.current = e.pointerType === "mouse"
+      ? p
+      : { x: d.targetX + (p.x - d.startX), y: d.targetY + (p.y - d.startY) };
+  };
+
+  const onDragEnd = (e: React.PointerEvent) => {
+    if (drag.current?.id !== e.pointerId) return;
+    drag.current = null;
+    pointer.current = null;
+  };
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="horror" items={[
         { label: "WAVE", value: hud.wave, color: "#a3b86b" },
         { label: "HORDE", value: hud.left },
@@ -414,16 +453,16 @@ export function DeadEnd({ accent, best, onScore }: GameProps) {
         { label: "SCORE", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#d6c9a8" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-sm border border-[#33402a] shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-sm border border-[#33402a] shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Dead End zombie game board"
           className="block h-auto w-full touch-none select-none"
-          onPointerDown={(e) => { e.preventDefault(); toGame(e); }}
-          onPointerMove={(e) => { if (pointer.current) toGame(e); }}
-          onPointerUp={() => { pointer.current = null; }}
-          onPointerLeave={() => { pointer.current = null; }} />
+          onPointerDown={onDragStart}
+          onPointerMove={onDragMove}
+          onPointerUp={onDragEnd}
+          onPointerCancel={onDragEnd} />
         {phase === "ready" && (
           <Overlay theme="horror" accent={accent} title="DEAD END"
-            sub="The zombie cabinet. You're the last one standing in the lot. Drag or use WASD to move, hold FIRE and you'll aim at the nearest shambler. Walkers, runners and brutes come in waves — grab medkits, watch your ammo, don't let them bite."
+            sub="The zombie cabinet. You're the last one standing in the lot. Drag anywhere to move (your finger stays clear of the survivor), hold FIRE and you'll aim at the nearest shambler, tap RELOAD to reload early. Walkers, runners and brutes come in waves — grab medkits, watch your ammo, don't let them bite."
             actionLabel="Insert coin · Survive" onAction={start} />
         )}
         {phase === "over" && (
@@ -432,7 +471,9 @@ export function DeadEnd({ accent, best, onScore }: GameProps) {
             actionLabel="Survive again" onAction={start} />
         )}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] flex-wrap gap-2">
+      {/* 360px: directions on row one, RELOAD + a 3-column FIRE on row two.
+          Wider screens collapse back to a single row. */}
+      <div className="game-pads mx-auto grid w-full max-w-[640px] grid-cols-4 gap-2 sm:flex">
         <HoldButton theme="horror" label="Move left" onHold={(h) => { keys.current.left = h; }}>
           <ChevronLeft size={24} />
         </HoldButton>
@@ -445,14 +486,21 @@ export function DeadEnd({ accent, best, onScore }: GameProps) {
         <HoldButton theme="horror" label="Move right" onHold={(h) => { keys.current.right = h; }}>
           <ChevronRight size={24} />
         </HoldButton>
-        <HoldButton theme="horror" label="Hold to fire at the nearest zombie" wide
-          onHold={(h) => { keys.current.fire = h; }}>
-          <span className="inline-flex items-center gap-2 font-type text-base tracking-widest">
-            <Crosshair size={19} /> FIRE
+        <PadButton theme="horror" label="Reload early" onPress={reload}>
+          <span className="inline-flex flex-col items-center gap-0.5 font-type text-xs tracking-wider sm:flex-row sm:gap-1.5 sm:text-sm">
+            <RotateCcw size={17} /> RELOAD
           </span>
-        </HoldButton>
+        </PadButton>
+        <div className="col-span-3 flex sm:flex-[1.6]">
+          <HoldButton theme="horror" label="Hold to fire at the nearest zombie" wide
+            onHold={(h) => { keys.current.fire = h; }}>
+            <span className="inline-flex items-center gap-2 font-type text-base tracking-widest">
+              <Crosshair size={19} /> FIRE
+            </span>
+          </HoldButton>
+        </div>
       </div>
-      <p className="text-center font-type text-sm text-[#6b7d5c]">Drag to move · hold Space to fire · R reloads early</p>
+      <p className="game-hint text-center font-type text-sm text-[#6b7d5c]">Drag to move · hold FIRE · tap RELOAD to reload early · keyboard: WASD, Space, R</p>
     </div>
   );
 }

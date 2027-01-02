@@ -41,6 +41,8 @@ export function EchoMaze({ accent, best, onScore }: GameProps) {
   const [hud, setHud] = useState({ score: 0, time: 100, level: 1 });
   const phaseRef = useRef(phase); phaseRef.current = phase;
   const reported = useRef(false);
+  // Board gesture: a tap pulses; each ~28px swipe segment queues one step.
+  const gesture = useRef<{ x: number; y: number; swiped: boolean } | null>(null);
   const st = useRef({
     maze: genMaze(), cx: 0, cy: 0, px: CELL / 2, py: CELL / 2,
     tx: 0, ty: 0, moving: false, queue: [] as [number, number][],
@@ -246,21 +248,41 @@ export function EchoMaze({ accent, best, onScore }: GameProps) {
   }, [move, pulse]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="ink" items={[
         { label: "SCORE", value: hud.score },
         { label: "TIME", value: `${hud.time}s`, color: hud.time <= 15 ? "#ffffff" : undefined },
         { label: "MAZE", value: hud.level },
         { label: "BEST", value: Math.max(best, hud.score), color: "#a3a3a3" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[600px] overflow-hidden rounded-none border-2 border-white/70 bg-black">
+      <div className="game-frame relative mx-auto w-full max-w-[600px] overflow-hidden rounded-none border-2 border-white/70 bg-black">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Echo Maze game board"
           className="block h-auto w-full touch-none select-none"
-          onPointerDown={(e) => { e.preventDefault(); pulse(); }} />
-        {phase === "ready" && <Overlay theme="ink" accent={accent} title="ECHO MAZE" sub="The maze is invisible. Tap or press Space to send a sonar pulse that flashes the walls — then navigate by memory to the white diamond. Each maze cleared adds 14 seconds." actionLabel="Insert coin · Listen" onAction={start} />}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            if (phaseRef.current !== "playing") { pulse(); return; }
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+            gesture.current = { x: e.clientX, y: e.clientY, swiped: false };
+          }}
+          onPointerMove={(e) => {
+            const g = gesture.current;
+            if (!g || phaseRef.current !== "playing") return;
+            const dx = e.clientX - g.x, dy = e.clientY - g.y;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 28) return;
+            if (Math.abs(dx) > Math.abs(dy)) move(Math.sign(dx), 0); else move(0, Math.sign(dy));
+            // Re-anchor so a longer drag queues further steps.
+            gesture.current = { x: e.clientX, y: e.clientY, swiped: true };
+          }}
+          onPointerUp={(e) => {
+            const g = gesture.current; gesture.current = null;
+            if (!g || g.swiped || phaseRef.current !== "playing") return;
+            if (Math.max(Math.abs(e.clientX - g.x), Math.abs(e.clientY - g.y)) < 14) pulse();
+          }}
+          onPointerCancel={() => { gesture.current = null; }} />
+        {phase === "ready" && <Overlay theme="ink" accent={accent} title="ECHO MAZE" sub="The maze is invisible. Tap the board to send a sonar pulse that flashes the walls — then swipe to navigate by memory to the white diamond. Each maze cleared adds 14 seconds." actionLabel="Insert coin · Listen" onAction={start} />}
         {phase === "over" && <Overlay theme="ink" accent={accent} title="SILENCE" sub={`Score ${hud.score} — you reached maze ${hud.level}. The walls were there all along.`} actionLabel="Pulse again" onAction={start} />}
       </div>
-      <div className="mx-auto grid w-full max-w-[300px] grid-cols-3 gap-2">
+      <div className="game-pads mx-auto grid w-full max-w-[300px] grid-cols-3 gap-2">
         <span />
         <PadButton theme="ink" label="Move up" onPress={() => move(0, -1)}><ChevronUp size={26} /></PadButton>
         <span />
@@ -271,7 +293,7 @@ export function EchoMaze({ accent, best, onScore }: GameProps) {
         <PadButton theme="ink" label="Move down" onPress={() => move(0, 1)}><ChevronDown size={26} /></PadButton>
         <span />
       </div>
-      <p className="text-center text-xs tracking-wide text-[#8a8a8a]">Arrows / WASD to move · Space or tap the board to pulse · bumping a wall flashes it white</p>
+      <p className="game-hint text-center text-xs tracking-wide text-[#8a8a8a]">Swipe to move · tap the board to pulse · pad / arrows work too · bumping a wall flashes it white</p>
     </div>
   );
 }

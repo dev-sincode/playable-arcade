@@ -175,25 +175,46 @@ export function Breaker({ accent, best, onScore }: GameProps) {
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, [start]);
 
-  const movePaddle = (clientX: number) => {
+  // Touch/pen drags are relative: remember where the finger grabbed
+  // relative to the paddle and keep that offset, so the paddle doesn't
+  // jump under (and get hidden by) the finger. Mouse keeps the classic
+  // absolute hover mapping.
+  const dragOffset = useRef<number | null>(null);
+  const toGameX = (clientX: number): number | null => {
     const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    st.current.paddleX = ((clientX - rect.left) / rect.width) * W;
+    if (!rect || rect.width === 0) return null;
+    return ((clientX - rect.left) / rect.width) * W;
+  };
+  const setPaddle = (x: number) => {
+    st.current.paddleX = Math.max(48, Math.min(W - 48, x));
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="pixel" items={[
         { label: "SCORE", value: hud.score, color: "#00e436" },
         { label: "LIVES", value: "■".repeat(Math.max(0, hud.lives)) || "—", color: "#ff004d" },
         { label: "LEVEL", value: hud.level },
         { label: "BEST", value: Math.max(best, hud.score), color: "#ffec27" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[480px] overflow-hidden rounded-none border-4 border-[#5f574f] shadow-[6px_6px_0_#000]">
+      <div className="game-frame relative mx-auto w-full max-w-[480px] overflow-hidden rounded-none border-4 border-[#5f574f] shadow-[6px_6px_0_#000]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Neon Breaker game board"
           className="pixelated block h-auto w-full touch-none select-none"
-          onPointerMove={(e) => movePaddle(e.clientX)}
-          onPointerDown={(e) => movePaddle(e.clientX)} />
+          onPointerDown={(e) => {
+            const gx = toGameX(e.clientX);
+            if (gx == null) return;
+            if (e.pointerType === "mouse") { setPaddle(gx); return; }
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* unsupported */ }
+            dragOffset.current = st.current.paddleX - gx;
+          }}
+          onPointerMove={(e) => {
+            const gx = toGameX(e.clientX);
+            if (gx == null) return;
+            if (e.pointerType === "mouse") { setPaddle(gx); return; }
+            if (dragOffset.current != null) setPaddle(gx + dragOffset.current);
+          }}
+          onPointerUp={() => { dragOffset.current = null; }}
+          onPointerCancel={() => { dragOffset.current = null; }} />
         {phase === "ready" && <Overlay theme="pixel" accent={accent} title="NEON BREAKER" sub="Slide to move the paddle. Clear every brick across 3 levels — don't let the ball past you." actionLabel="Insert coin · Play" onAction={start} />}
         {phase === "paused" && <Overlay theme="pixel" accent={accent} title="PAUSED" actionLabel="Resume" onAction={() => setPhase("playing")} />}
         {phase === "over" && <Overlay theme="pixel" accent={accent} title="GAME OVER" sub={`You scored ${hud.score} and reached level ${hud.level}.`} actionLabel="Play again" onAction={start} />}
@@ -205,7 +226,7 @@ export function Breaker({ accent, best, onScore }: GameProps) {
         ) : phase === "paused" ? (
           <button type="button" onClick={() => setPhase("playing")} className="inline-flex items-center gap-2 rounded-none border-[3px] border-black bg-[#ffec27] px-5 py-2 font-pixel text-[10px] text-black shadow-[4px_4px_0_#000]"><Play size={15} /> Resume</button>
         ) : null}
-        <p className="font-pixel text-[9px] leading-relaxed text-[#83769c]">DRAG / MOUSE / ← → KEYS</p>
+        <p className="game-hint font-pixel text-[9px] leading-relaxed text-[#83769c]">DRAG TO SLIDE · MOUSE / ← → KEYS</p>
       </div>
     </div>
   );

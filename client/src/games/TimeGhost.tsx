@@ -329,18 +329,18 @@ export function TimeGhost({ accent, best, onScore }: GameProps) {
   const hasGhost = ghostRef.current !== null;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="ghost" items={[
         { label: "TIME", value: `${hud.time}s`, color: "#7c6bb3" },
         { label: "GHOST", value: hud.ghost, color: "#b39ddb" },
         { label: "BEST SCORE", value: best, color: "#d97706" },
       ]} />
       {hud.delta && phase === "playing" && (
-        <p className="text-center text-sm font-semibold" style={{ color: hud.delta.startsWith("ahead") ? "#34b37a" : "#e11d63" }}>
+        <p className="game-hint text-center text-sm font-semibold" style={{ color: hud.delta.startsWith("ahead") ? "#34b37a" : "#e11d63" }}>
           <Ghost size={15} className="mr-1 inline" /> You're {hud.delta}
         </p>
       )}
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-[28px] border-2 border-[#e9d5ff] shadow-[0_12px_32px_rgba(167,139,250,0.35)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-[28px] border-2 border-[#e9d5ff] shadow-[0_12px_32px_rgba(167,139,250,0.35)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Time Ghost game board"
           className="block h-auto w-full touch-none select-none"
           onPointerDown={(e) => { e.preventDefault(); jump(); }} />
@@ -354,14 +354,14 @@ export function TimeGhost({ accent, best, onScore }: GameProps) {
         )}
         {phase === "finished" && <Overlay theme="ghost" accent={accent} title="FINISH" sub={result} actionLabel="Race again" onAction={start} />}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px]">
+      <div className="game-pads mx-auto flex w-full max-w-[640px]">
         <PadButton theme="ghost" label="Jump" wide onPress={jump}>
           <span className="inline-flex items-center gap-2 font-soft text-base font-bold">
             <ArrowBigUpDash size={20} /> JUMP ×2
           </span>
         </PadButton>
       </div>
-      <p className="text-center font-soft text-sm font-semibold text-[#b39ddb]">Tap, click or Space to jump — your ghost is saved on this device between visits</p>
+      <p className="game-hint text-center font-soft text-sm font-semibold text-[#b39ddb]">Tap the board or the JUMP button to jump — tap again mid-air to double-jump · Space on keyboard</p>
     </div>
   );
 }

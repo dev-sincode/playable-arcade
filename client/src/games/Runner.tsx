@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowBigUpDash } from "lucide-react";
 import { roundRect, sfx, type GameProps } from "./shared";
-import { Hud, Overlay, PadButton } from "./ui";
+import { HoldButton, Hud, Overlay, PadButton } from "./ui";
 
 const W = 640, H = 360, GROUND = H - 56;
 
@@ -149,28 +149,24 @@ export function Runner({ accent, best, onScore }: GameProps) {
   }, [jump]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud items={[
         { label: "SCORE", value: score, color: accent },
         { label: "DISTANCE", value: `${Math.floor(score * 12 / 50)}m` },
         { label: "BEST", value: Math.max(best, score), color: "#fbbf24" },
       ]} />
-      <div className="scanlines relative mx-auto w-full max-w-[640px] overflow-hidden rounded-2xl border border-[#2c2c57]">
+      <div className="game-frame scanlines relative mx-auto w-full max-w-[640px] overflow-hidden rounded-2xl border border-[#2c2c57]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Void Runner game board"
           className="block h-auto w-full touch-none select-none"
           onPointerDown={(e) => { e.preventDefault(); jump(); }} />
-        {phase === "ready" && <Overlay accent={accent} title="VOID RUNNER" sub="Tap, click or press Space to jump — tap again mid-air for a double jump. Duck under the pink drones with ↓." actionLabel="Insert coin · Run" onAction={start} />}
+        {phase === "ready" && <Overlay accent={accent} title="VOID RUNNER" sub="Tap the board or JUMP to jump — tap again mid-air for a double jump. Hold DUCK to slip under the pink drones." actionLabel="Insert coin · Run" onAction={start} />}
         {phase === "over" && <Overlay accent={accent} title="WRECKED" sub={`You scored ${score}. The void gets faster every second — how far can you get?`} actionLabel="Run again" onAction={start} />}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] gap-2">
         <PadButton label="Jump" wide onPress={jump}><span className="inline-flex items-center gap-2 font-display text-sm font-bold"><ArrowBigUpDash size={20} /> JUMP ×2</span></PadButton>
-        <button type="button" aria-label="Duck"
-          onPointerDown={(e) => { e.preventDefault(); st.current.ducking = true; }}
-          onPointerUp={() => { st.current.ducking = false; }}
-          onPointerLeave={() => { st.current.ducking = false; }}
-          className="flex h-14 flex-1 items-center justify-center rounded-2xl border border-[#2c2c57] bg-[#1b1b3d] font-display text-sm font-bold shadow-[0_4px_0_#0d0d26] transition active:translate-y-0.5 active:shadow-none">
-          DUCK ↓
-        </button>
+        <HoldButton label="Duck" onHold={(held) => { st.current.ducking = held; }}>
+          <span className="font-display text-sm font-bold">DUCK ↓</span>
+        </HoldButton>
       </div>
     </div>
   );

@@ -327,7 +327,7 @@ export function NightShift({ accent, best, onScore }: GameProps) {
   }, [jump]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="daynight" items={[
         { label: "PHASE", value: hud.mode, color: hud.mode.includes("NIGHT") ? "#a5b4fc" : "#fbbf24" },
         { label: "FLIP IN", value: `${hud.flipIn}s`, color: Number(hud.flipIn) <= 2 ? "#ef4444" : undefined },
@@ -336,12 +336,12 @@ export function NightShift({ accent, best, onScore }: GameProps) {
         { label: "SCORE", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#fbbf24" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-2xl border border-[#45457f] shadow-[0_12px_36px_rgba(0,0,0,0.5)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-2xl border border-[#45457f] shadow-[0_12px_36px_rgba(0,0,0,0.5)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Night Shift game board"
           className="block h-auto w-full touch-none select-none" />
         {phase === "ready" && (
           <Overlay theme="daynight" accent={accent} title="NIGHT SHIFT"
-            sub="Every 10 seconds day flips to night and the rules flip with it: gravity reverses, sun platforms go ghostly while moon platforms solidify, and the deadly spikes swap sides. Collect orbs and survive the 90-second shift."
+            sub="Every 10 seconds day flips to night and the rules flip with it: gravity reverses, sun platforms go ghostly while moon platforms solidify, and the deadly spikes swap sides. Hold ◀ ▶ to move, tap JUMP to jump. Collect orbs and survive the 90-second shift."
             actionLabel="Insert coin · Clock in" onAction={start} />
         )}
         {phase === "over" && (
@@ -350,7 +350,7 @@ export function NightShift({ accent, best, onScore }: GameProps) {
             actionLabel="Clock in again" onAction={start} />
         )}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] gap-2">
         <HoldButton theme="daynight" label="Move left" onHold={(h) => { keys.current.left = h; }}>
           <ChevronLeft size={26} />
         </HoldButton>
@@ -363,7 +363,7 @@ export function NightShift({ accent, best, onScore }: GameProps) {
           </span>
         </PadButton>
       </div>
-      <p className="text-center text-sm text-[#9a97c3]">← → move · Space jump — at night you fall upward, so jump means down</p>
+      <p className="game-hint text-center text-sm text-[#9a97c3]">Hold ◀ ▶ to move · tap JUMP · keyboard: ← → + Space — at night you fall upward, so jump means down</p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowBigUpDash, Bug } from "lucide-react";
 import { sfx, type GameProps } from "./shared";
-import { Hud, Overlay, PadButton } from "./ui";
+import { HoldButton, Hud, Overlay, PadButton } from "./ui";
 
 const W = 640, H = 360, FLOOR = H - 52, CEIL = 52, PX = 96;
 type Glitch = "none" | "gravity" | "swap" | "overdrive" | "tear" | "lag";
@@ -282,32 +282,32 @@ export function GlitchRunner({ accent, best, onScore }: GameProps) {
   }, [press]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="glitch" items={[
         { label: "SCORE", value: hud.score, color: "#a3e635" },
         { label: "STATUS", value: hud.glitch, color: hud.glitch === "STABLE" ? "#4ade80" : "#f0abfc" },
         { label: "BEST", value: Math.max(best, hud.score), color: "#fde68a" },
       ]} />
-      <div className="crt relative mx-auto w-full max-w-[640px] overflow-hidden rounded-[30px] border-4 border-[#1a2e1a] bg-black shadow-[0_0_36px_rgba(163,230,53,0.18)]">
+      <div className="game-frame crt relative mx-auto w-full max-w-[640px] overflow-hidden rounded-[30px] border-4 border-[#1a2e1a] bg-black shadow-[0_0_36px_rgba(163,230,53,0.18)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Glitch Runner game board"
           className="pixelated block h-auto w-full touch-none select-none"
           onPointerDown={(e) => { e.preventDefault(); press("jump"); }} />
         {phase === "ready" && <Overlay theme="glitch" accent={accent} title="GLITCH RUNNER" sub="The game is broken on purpose. Every few seconds it glitches: gravity flips, jump and duck swap, speed surges, the screen tears, your inputs lag. Adapt or die." actionLabel="Insert coin · Run" onAction={start} />}
         {phase === "over" && <Overlay theme="glitch" accent={accent} title="CRASHED. LITERALLY" sub={`Score ${hud.score}. The glitch got you — it gets everyone.`} actionLabel="Run it back" onAction={start} />}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] gap-2">
         <PadButton theme="glitch" label="Jump" wide onPress={() => press("jump")}>
           <span className="inline-flex items-center gap-2 font-pixel text-[10px]"><ArrowBigUpDash size={20} /> JUMP ×2</span>
         </PadButton>
-        <button type="button" aria-label="Duck"
-          onPointerDown={(e) => { e.preventDefault(); press("duckOn"); }}
-          onPointerUp={() => press("duckOff")}
-          onPointerLeave={() => press("duckOff")}
-          className="flex h-14 flex-1 items-center justify-center gap-2 rounded-none border-2 border-[#a3e635]/70 bg-[#0a140a] font-pixel text-[10px] text-[#a3e635] shadow-[3px_0_0_rgba(255,0,255,0.5),-3px_0_0_rgba(0,255,255,0.5)] transition active:translate-y-0.5 active:shadow-none">
-          <Bug size={18} /> DUCK ↓
-        </button>
+        {/* HoldButton captures the pointer, so sliding a thumb off DUCK
+            (or a cancel) still releases exactly once. press() semantics
+            are unchanged — including the swap glitch turning duckOn into
+            a jump while duckOff still just clears ducking. */}
+        <HoldButton theme="glitch" label="Duck" onHold={(held) => press(held ? "duckOn" : "duckOff")}>
+          <span className="inline-flex items-center gap-2 font-pixel text-[10px]"><Bug size={18} /> DUCK ↓</span>
+        </HoldButton>
       </div>
-      <p className="text-center font-lcd text-lg text-[#65a30d]">Tap / Space to jump (twice for double), ↓ to duck — until the game swaps them</p>
+      <p className="game-hint text-center font-lcd text-lg text-[#65a30d]">Tap JUMP twice to double-jump, hold DUCK — until the game swaps them · Space / ↓ also work</p>
     </div>
   );
 }

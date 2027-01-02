@@ -18,6 +18,13 @@ export function WindRider({ accent, best, onScore }: GameProps) {
   const phaseRef = useRef(phase); phaseRef.current = phase;
   const reported = useRef(false);
   const holding = useRef(false);
+  // Wings stay spread while ANY hold source is down (sky finger, HOLD pad,
+  // key), so releasing one thumb doesn't cancel the other.
+  const holdSources = useRef(new Set<string>());
+  const setHold = useCallback((source: string, held: boolean) => {
+    if (held) holdSources.current.add(source); else holdSources.current.delete(source);
+    holding.current = holdSources.current.size > 0;
+  }, []);
   const st = useRef({
     y: 150, vy: 0, dist: 0, speed: 196, feathers: 0, inGust: false, wasGust: false,
     gusts: [] as Gust[], storms: [] as Storm[], items: [] as Feather[],
@@ -252,19 +259,19 @@ export function WindRider({ accent, best, onScore }: GameProps) {
       if (e.key === " " || e.key === "ArrowUp" || e.key === "w") {
         e.preventDefault();
         if (phaseRef.current !== "playing") { if (!e.repeat) start(); return; }
-        holding.current = true;
+        setHold("key", true);
       }
     };
     const up = (e: KeyboardEvent) => {
-      if (e.key === " " || e.key === "ArrowUp" || e.key === "w") holding.current = false;
+      if (e.key === " " || e.key === "ArrowUp" || e.key === "w") setHold("key", false);
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
-  }, [start]);
+  }, [start, setHold]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="sky" items={[
         { label: "DISTANCE", value: `${hud.dist}m`, color: "#1d6fb8" },
         { label: "FEATHERS", value: hud.feathers },
@@ -272,19 +279,22 @@ export function WindRider({ accent, best, onScore }: GameProps) {
         { label: "SCORE", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#b8860b" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-[28px] border-2 border-[#bae6fd] shadow-[0_12px_32px_rgba(56,150,220,0.35)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-[28px] border-2 border-[#bae6fd] shadow-[0_12px_32px_rgba(56,150,220,0.35)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Wind Rider game board"
           className="block h-auto w-full touch-none select-none"
           onPointerDown={(e) => {
             e.preventDefault();
-            if (phaseRef.current !== "playing") { start(); return; }
-            holding.current = true;
+            // The overlay button is the only way to start/restart; a tap on
+            // the sky never starts the game by accident.
+            if (phaseRef.current !== "playing") return;
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+            setHold(`canvas-${e.pointerId}`, true);
           }}
-          onPointerUp={() => { holding.current = false; }}
-          onPointerLeave={() => { holding.current = false; }} />
+          onPointerUp={(e) => { setHold(`canvas-${e.pointerId}`, false); }}
+          onPointerCancel={(e) => { setHold(`canvas-${e.pointerId}`, false); }} />
         {phase === "ready" && (
           <Overlay theme="sky" accent={accent} title="WIND RIDER"
-            sub="No steering at all. Hold to spread your wings — inside a gust column that lifts you skyward. Let go to dive. Dodge the storm clouds, gather feathers, ride as far as the wind takes you."
+            sub="No steering at all. Hold the button (or press and hold the sky) to spread your wings — inside a gust column that lifts you skyward. Let go to dive. Dodge the storm clouds, gather feathers, ride as far as the wind takes you."
             actionLabel="Insert coin · Ride" onAction={start} />
         )}
         {phase === "over" && (
@@ -293,15 +303,15 @@ export function WindRider({ accent, best, onScore }: GameProps) {
             actionLabel="Ride again" onAction={start} />
         )}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px]">
+      <div className="game-pads mx-auto flex w-full max-w-[640px]">
         <HoldButton theme="sky" label="Hold to spread wings and catch gusts" wide
-          onHold={(h) => { holding.current = h; }}>
+          onHold={(h) => { setHold("pad", h); }}>
           <span className="inline-flex items-center gap-2 font-soft text-base font-bold">
             <Wind size={20} /> HOLD — SPREAD WINGS
           </span>
         </HoldButton>
       </div>
-      <p className="text-center font-soft text-sm font-semibold text-[#7fb6d9]">Hold anywhere (or Space) to catch gusts · release to dive</p>
+      <p className="game-hint text-center font-soft text-sm font-semibold text-[#7fb6d9]">Hold the button or the sky to catch gusts · release to dive · keyboard: Space / ↑</p>
     </div>
   );
 }

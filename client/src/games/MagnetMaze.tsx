@@ -301,7 +301,9 @@ export function MagnetMaze({ accent, best, onScore }: GameProps) {
     const px = ((e.clientX - rect.left) / rect.width) * W;
     const py = ((e.clientY - rect.top) / rect.height) * H;
     const lv = LEVELS[st.current.level] ?? LEVELS[0]!;
-    let bestIdx = -1; let bestDist = 64;
+    // Forgiving hit radius for fingers (nearest magnet wins, so a bigger
+    // radius can't pick the wrong one); mouse keeps the tighter radius.
+    let bestIdx = -1; let bestDist = e.pointerType === "touch" ? 88 : 64;
     lv.magnets.forEach((m, i) => {
       const d = Math.hypot(px - m.x, py - m.y);
       if (d < bestDist) { bestDist = d; bestIdx = i; }
@@ -310,14 +312,14 @@ export function MagnetMaze({ accent, best, onScore }: GameProps) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="blueprint" items={[
         { label: "FIG.", value: `${hud.level} / ${LEVELS.length}`, color: "#7cc4ff" },
         { label: "BOLTS", value: hud.bolts },
         { label: "SCORE", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#fbbf24" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-none border-2 border-[#2f6db3] shadow-[0_12px_32px_rgba(4,30,70,0.6)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-none border-2 border-[#2f6db3] shadow-[0_12px_32px_rgba(4,30,70,0.6)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Magnet Maze game board"
           className="block h-auto w-full touch-none select-none"
           onPointerDown={(e) => { e.preventDefault(); onCanvasTap(e); }} />
@@ -332,11 +334,11 @@ export function MagnetMaze({ accent, best, onScore }: GameProps) {
             actionLabel="Energise again" onAction={start} />
         )}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] flex-wrap gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] flex-wrap gap-2">
         {modes.map((mode, i) => (
           <button key={i} type="button" onClick={() => cycle(i)}
             aria-label={`Magnet ${i + 1}, currently ${MODE_LABEL[mode]}. Tap to change.`}
-            className={`flex h-14 min-w-[calc(50%-4px)] flex-1 items-center justify-center gap-2 rounded-none border text-sm font-bold tracking-widest transition active:translate-y-0.5 sm:min-w-0 ${
+            className={`pad-btn flex h-14 min-w-[calc(50%-4px)] flex-1 touch-manipulation select-none items-center justify-center gap-2 rounded-none border text-sm font-bold tracking-widest transition active:translate-y-0.5 sm:min-w-0 ${
               mode === 1
                 ? "border-[#ff5a5a] bg-[#5a1420] text-[#ffb3b3]"
                 : mode === 2
@@ -347,7 +349,7 @@ export function MagnetMaze({ accent, best, onScore }: GameProps) {
           </button>
         ))}
       </div>
-      <p className="text-center text-sm text-[#8fb8dd]">Tap magnets on the board or use the buttons — red pulls, blue pushes</p>
+      <p className="game-hint text-center text-sm text-[#8fb8dd]">Tap a magnet on the board or its button below to cycle OFF → PULL → PUSH — red pulls, blue pushes · keys 1–4 on keyboard</p>
     </div>
   );
 }

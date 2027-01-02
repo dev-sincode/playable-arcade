@@ -14,6 +14,10 @@ export function MirrorTwin({ accent, best, onScore }: GameProps) {
   const reported = useRef(false);
   const keys = useRef<Set<string>>(new Set());
   const pointer = useRef<{ x: number; y: number } | null>(null);
+  // Touch drags are relative (anchored at twin A) so the thumb never covers
+  // a twin; a drag starting in the right half steers the white twin, so its
+  // x-delta is flipped into twin A's space. Mouse drags stay absolute.
+  const drag = useRef<{ id: number; relative: boolean; flip: boolean; fingerX: number; fingerY: number; targetX: number; targetY: number } | null>(null);
   const st = useRef({
     ax: 160, ay: H - 90, shards: [] as Shard[], orbs: [] as Orb[],
     shardIn: 0.9, orbIn: 1.6, time: 0, orbCount: 0, flash: 0,
@@ -23,6 +27,7 @@ export function MirrorTwin({ accent, best, onScore }: GameProps) {
     const s = st.current;
     s.ax = 160; s.ay = H - 90; s.shards = []; s.orbs = [];
     s.shardIn = 0.9; s.orbIn = 1.4; s.time = 0; s.orbCount = 0; s.flash = 0;
+    pointer.current = null; drag.current = null;
     reported.current = false;
     setHud({ score: 0, orbs: 0 }); setPhase("playing");
   }, []);
@@ -198,25 +203,55 @@ export function MirrorTwin({ accent, best, onScore }: GameProps) {
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
   };
 
+  const beginDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    if (phaseRef.current !== "playing" || drag.current) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+    const p = toGame(e);
+    const relative = e.pointerType === "touch";
+    drag.current = {
+      id: e.pointerId, relative, flip: p.x > W / 2,
+      fingerX: p.x, fingerY: p.y, targetX: st.current.ax, targetY: st.current.ay,
+    };
+    // Relative targets are already in twin A's space (x < W/2), so step()'s
+    // either-half mapping passes them through unchanged.
+    pointer.current = relative ? { x: st.current.ax, y: st.current.ay } : p;
+  };
+  const moveDrag = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.id) return;
+    const p = toGame(e);
+    pointer.current = d.relative
+      ? {
+          x: Math.min(W / 2 - R - 6, Math.max(R + 6, d.targetX + (p.x - d.fingerX) * (d.flip ? -1 : 1))),
+          y: Math.min(H - R - 8, Math.max(R + 14, d.targetY + (p.y - d.fingerY))),
+        }
+      : p;
+  };
+  const endDrag = (e: React.PointerEvent) => {
+    if (drag.current && e.pointerId !== drag.current.id) return;
+    drag.current = null; pointer.current = null;
+  };
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="mono" items={[
         { label: "SCORE", value: hud.score },
         { label: "ORBS", value: hud.orbs },
         { label: "BEST", value: Math.max(best, hud.score), color: "#777777" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-none border-[3px] border-[#111] shadow-[6px_6px_0_rgba(0,0,0,0.55)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-none border-[3px] border-[#111] shadow-[6px_6px_0_rgba(0,0,0,0.55)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Mirror Twin game board"
           className="block h-auto w-full touch-none select-none"
-          onPointerDown={(e) => { e.preventDefault(); if (phaseRef.current === "playing") pointer.current = toGame(e); }}
-          onPointerMove={(e) => { if (pointer.current) pointer.current = toGame(e); }}
-          onPointerUp={() => { pointer.current = null; }}
-          onPointerLeave={() => { pointer.current = null; }}
-          onPointerCancel={() => { pointer.current = null; }} />
+          onPointerDown={beginDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerLeave={endDrag}
+          onPointerCancel={endDrag} />
         {phase === "ready" && <Overlay theme="mono" accent={accent} title="MIRROR TWIN" sub="One input, two characters. Your white twin mirrors your every move — dodge the shards falling on both sides and grab orbs with either twin. If one falls, both fall." actionLabel="Insert coin · Sync up" onAction={start} />}
         {phase === "over" && <Overlay theme="mono" accent={accent} title="SHATTERED" sub={`Score ${hud.score} with ${hud.orbs} orbs. Two bodies, one brain — brutal.`} actionLabel="Mirror again" onAction={start} />}
       </div>
-      <p className="text-center text-xs font-semibold tracking-wide text-[#a8a8c8]">Drag anywhere on the board, or use arrow / WASD keys — your twin does the opposite</p>
+      <p className="game-hint text-center text-xs font-semibold tracking-wide text-[#a8a8c8]">Drag anywhere — both twins follow your thumb, mirrored · arrow / WASD keys also work</p>
     </div>
   );
 }

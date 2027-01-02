@@ -19,6 +19,10 @@ export function VectorStrike({ accent, best, onScore }: GameProps) {
   const reported = useRef(false);
   const keys = useRef({ left: false, right: false, fire: false });
   const pointerX = useRef<number | null>(null);
+  // Touch/pen drag is relative in X: offset = finger X − ship X at drag
+  // start, so the ship keeps its distance from the fingertip instead of
+  // hiding under it. Mouse stays absolute (offset 0).
+  const drag = useRef<{ id: number; offset: number } | null>(null);
   const st = useRef({
     x: W / 2, lives: 3, invuln: 0, score: 0, kills: 0, wave: 1,
     bullets: [] as Bullet[], enemies: [] as Enemy[], particles: [] as Particle[],
@@ -298,14 +302,37 @@ export function VectorStrike({ accent, best, onScore }: GameProps) {
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, [start]);
 
-  const toGameX = (e: React.PointerEvent) => {
+  const toGameX = (e: React.PointerEvent): number | null => {
     const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    pointerX.current = ((e.clientX - rect.left) / rect.width) * W;
+    if (!rect) return null;
+    return ((e.clientX - rect.left) / rect.width) * W;
+  };
+
+  const onDragStart = (e: React.PointerEvent) => {
+    e.preventDefault();
+    if (drag.current) return; // one steering finger; ◀ ▶ / FIRE are separate pads
+    const x = toGameX(e); if (x === null) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+    const offset = e.pointerType === "mouse" ? 0 : x - st.current.x;
+    drag.current = { id: e.pointerId, offset };
+    pointerX.current = x - offset;
+  };
+
+  const onDragMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const x = toGameX(e); if (x === null) return;
+    pointerX.current = x - d.offset;
+  };
+
+  const onDragEnd = (e: React.PointerEvent) => {
+    if (drag.current?.id !== e.pointerId) return;
+    drag.current = null;
+    pointerX.current = null;
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="vector" items={[
         { label: "WAVE", value: hud.wave, color: "#4ade80" },
         { label: "KILLS", value: hud.kills },
@@ -313,16 +340,16 @@ export function VectorStrike({ accent, best, onScore }: GameProps) {
         { label: "SCORE", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#fbbf24" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-none border-2 border-[#166534] shadow-[0_0_36px_rgba(74,222,128,0.25)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-none border-2 border-[#166534] shadow-[0_0_36px_rgba(74,222,128,0.25)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Vector Strike shooting game board"
           className="block h-auto w-full touch-none select-none"
-          onPointerDown={(e) => { e.preventDefault(); toGameX(e); }}
-          onPointerMove={(e) => { if (pointerX.current !== null) toGameX(e); }}
-          onPointerUp={() => { pointerX.current = null; }}
-          onPointerLeave={() => { pointerX.current = null; }} />
+          onPointerDown={onDragStart}
+          onPointerMove={onDragMove}
+          onPointerUp={onDragEnd}
+          onPointerCancel={onDragEnd} />
         {phase === "ready" && (
           <Overlay theme="vector" accent={accent} title="VECTOR STRIKE"
-            sub="The shooting cabinet. Drag to fly (your cannons fire while you drag), or steer with ← → and hold FIRE. Drones, weavers and carriers descend in waves — clear them, dodge their shots, keep your 3 ships alive."
+            sub="The shooting cabinet. Drag anywhere to fly — the ship follows your finger's movement without hiding under it, and your cannons fire while you drag. Or hold ◀ ▶ to steer and FIRE to shoot. Drones, weavers and carriers descend in waves — clear them, dodge their shots, keep your 3 ships alive."
             actionLabel="Insert coin · Launch" onAction={start} />
         )}
         {phase === "over" && (
@@ -331,7 +358,7 @@ export function VectorStrike({ accent, best, onScore }: GameProps) {
             actionLabel="Launch again" onAction={start} />
         )}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] gap-2">
         <HoldButton theme="vector" label="Move left" onHold={(h) => { keys.current.left = h; }}>
           <ChevronLeft size={26} />
         </HoldButton>
@@ -344,7 +371,7 @@ export function VectorStrike({ accent, best, onScore }: GameProps) {
           </span>
         </HoldButton>
       </div>
-      <p className="text-center font-lcd text-lg text-[#3f7a52]">Drag on the board to fly and fire · ← → steer · hold Space to fire</p>
+      <p className="game-hint text-center font-lcd text-lg text-[#3f7a52]">Drag to fly and fire · hold ◀ ▶ and FIRE · keyboard: ← → + Space</p>
     </div>
   );
 }

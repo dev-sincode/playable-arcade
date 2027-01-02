@@ -90,6 +90,13 @@ export function ColourThief({ accent, best, onScore }: GameProps) {
   const reported = useRef(false);
   const keys = useRef({ left: false, right: false, up: false, down: false });
   const pointer = useRef<{ x: number; y: number } | null>(null);
+  // Touch drag is relative: finger start + thief start are recorded on
+  // pointerdown and the target is start + finger delta, so the finger never
+  // has to sit on (and hide) the thief. Mouse keeps absolute click-to-move.
+  const drag = useRef<{
+    id: number; relative: boolean;
+    fingerX: number; fingerY: number; targetX: number; targetY: number;
+  } | null>(null);
   const st = useRef({
     level: 0, levels: makeLevels(), x: 64, y: 300, carry: null as Colour | null,
     stolen: 0, caught: 0, time: 0, invuln: 0, face: 1,
@@ -320,17 +327,52 @@ export function ColourThief({ accent, best, onScore }: GameProps) {
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, []);
 
-  const toGame = (e: React.PointerEvent) => {
+  const toGame = (e: React.PointerEvent): { x: number; y: number } | null => {
     const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    pointer.current = {
+    if (!rect) return null;
+    return {
       x: ((e.clientX - rect.left) / rect.width) * W,
       y: ((e.clientY - rect.top) / rect.height) * H,
     };
   };
 
+  const onPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const pos = toGame(e);
+    if (!pos || drag.current) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+    const relative = e.pointerType === "touch";
+    // Relative: anchor the target on the thief, so touching down anywhere
+    // doesn't move him — only the drag delta does.
+    const target = relative ? { x: st.current.x, y: st.current.y } : pos;
+    drag.current = {
+      id: e.pointerId, relative,
+      fingerX: pos.x, fingerY: pos.y, targetX: target.x, targetY: target.y,
+    };
+    pointer.current = target;
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const pos = toGame(e);
+    if (!pos) return;
+    pointer.current = d.relative
+      ? {
+          x: Math.max(0, Math.min(W, d.targetX + (pos.x - d.fingerX))),
+          y: Math.max(0, Math.min(H, d.targetY + (pos.y - d.fingerY))),
+        }
+      : pos;
+  };
+
+  const onPointerEnd = (e: React.PointerEvent) => {
+    if (drag.current?.id !== e.pointerId) return;
+    drag.current = null;
+    pointer.current = null;
+  };
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="comic" items={[
         { label: "ROOM", value: `${hud.level} / 3`, color: "#ff3b6b" },
         { label: "CARRYING", value: hud.carry.toUpperCase(), color: hud.carry !== "—" ? COLOUR_HEX[hud.carry as Colour] : "#999" },
@@ -338,13 +380,13 @@ export function ColourThief({ accent, best, onScore }: GameProps) {
         { label: "SCORE", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#b8860b" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-lg border-[3px] border-black shadow-[6px_6px_0_#111]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-lg border-[3px] border-black shadow-[6px_6px_0_#111]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Colour Thief game board"
           className="block h-auto w-full touch-none select-none"
-          onPointerDown={(e) => { e.preventDefault(); toGame(e); }}
-          onPointerMove={(e) => { if (pointer.current) toGame(e); }}
-          onPointerUp={() => { pointer.current = null; }}
-          onPointerLeave={() => { pointer.current = null; }} />
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd} />
         {phase === "ready" && (
           <Overlay theme="comic" accent={accent} title="COLOUR THIEF!"
             sub="Steal a colour blob and the matching door pops open. But every theft drains colour from the world — by the last room, telling red from blue is the real challenge. Dodge the grey wardens!"
@@ -356,13 +398,13 @@ export function ColourThief({ accent, best, onScore }: GameProps) {
             actionLabel="Steal again" onAction={start} />
         )}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] gap-2">
         <HoldButton theme="comic" label="Move left" onHold={(h) => { keys.current.left = h; }}><ChevronLeft size={26} /></HoldButton>
         <HoldButton theme="comic" label="Move up" onHold={(h) => { keys.current.up = h; }}><ChevronUp size={26} /></HoldButton>
         <HoldButton theme="comic" label="Move down" onHold={(h) => { keys.current.down = h; }}><ChevronDown size={26} /></HoldButton>
         <HoldButton theme="comic" label="Move right" onHold={(h) => { keys.current.right = h; }}><ChevronRight size={26} /></HoldButton>
       </div>
-      <p className="text-center text-sm text-[#c9c6ee]">Drag on the board, use the pad, or WASD / arrow keys</p>
+      <p className="game-hint text-center text-sm text-[#c9c6ee]">Drag anywhere on the board to steer, or hold the pad buttons · WASD / arrow keys on keyboard</p>
     </div>
   );
 }

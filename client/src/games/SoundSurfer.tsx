@@ -265,28 +265,28 @@ export function SoundSurfer({ accent, best, onScore }: GameProps) {
   }, [jump]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="synthwave" items={[
         { label: "SCORE", value: hud.score, color: "#f0abfc" },
         { label: "COMBO", value: hud.combo > 0 ? `×${hud.combo}` : "—", color: "#facc15" },
         { label: "TEMPO", value: `${BPM} BPM`, color: "#67e8f9" },
         { label: "BEST", value: Math.max(best, hud.score), color: "#facc15" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-2xl border border-fuchsia-400/50 shadow-[0_0_36px_rgba(217,70,239,0.35)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-2xl border border-fuchsia-400/50 shadow-[0_0_36px_rgba(217,70,239,0.35)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Sound Surfer game board"
           className="block h-auto w-full touch-none select-none"
           onPointerDown={(e) => { e.preventDefault(); jump(); }} />
         {phase === "ready" && <Overlay theme="synthwave" accent={accent} title="SOUND SURFER" sub="The track is the terrain — hills and gaps are laid out on a 112 BPM beat grid, and the music is synthesized live. Jump exactly on the beat for PERFECT bonuses and combos. Mind the gaps." actionLabel="Insert coin · Drop the beat" onAction={start} />}
         {phase === "over" && <Overlay theme="synthwave" accent={accent} title="OFF THE TRACK" sub={`Score ${hud.score}. The beat goes on without you.`} actionLabel="Surf again" onAction={start} />}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px]">
+      <div className="game-pads mx-auto flex w-full max-w-[640px]">
         <PadButton theme="synthwave" label="Jump on the beat" wide onPress={jump}>
           <span className="inline-flex items-center gap-2 font-display text-sm font-bold italic">
             <Music size={19} /> JUMP ON THE BEAT <ArrowBigUpDash size={20} />
           </span>
         </PadButton>
       </div>
-      <p className="text-center text-xs italic text-[#c084fc]">Tap, click or Space — time it to the kick drum</p>
+      <p className="game-hint text-center text-xs italic text-[#c084fc]">Tap the board or the JUMP pad on the kick drum · click / Space also work</p>
     </div>
   );
 }

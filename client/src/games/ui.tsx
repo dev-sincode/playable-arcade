@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { Play, RotateCcw } from "lucide-react";
 
 /* Each cabinet keeps the same lobby, but its in-game chrome (overlay, HUD,
@@ -284,11 +284,11 @@ export function Overlay({ title, sub, actionLabel, onAction, accent, theme = "ne
 }) {
   const t = THEMES[theme];
   return (
-    <div className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 overflow-y-auto px-5 py-2 text-center ${t.overlay}`}>
+    <div className={`game-overlay absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 overflow-y-auto px-5 py-2 text-center ${t.overlay}`}>
       <p className={t.title} style={t.titleStyle?.(accent)}>{title}</p>
       {sub && <p className={`w-full max-w-[420px] text-[13px] leading-snug sm:text-sm ${t.sub}`}>{sub}</p>}
       <button type="button" onClick={onAction}
-        className={`mt-1 inline-flex shrink-0 items-center gap-2 px-6 py-2 transition active:scale-95 ${t.button}`}
+        className={`mt-1 inline-flex min-h-[52px] shrink-0 touch-manipulation items-center gap-2 px-7 py-2.5 transition active:scale-95 ${t.button}`}
         style={t.buttonStyle?.(accent)}>
         {actionLabel.toLowerCase().includes("again") || actionLabel.toLowerCase().includes("restart")
           ? <RotateCcw size={17} /> : <Play size={17} />}
@@ -301,10 +301,21 @@ export function Overlay({ title, sub, actionLabel, onAction, accent, theme = "ne
 export function PadButton({ label, onPress, children, wide, theme = "neon" }: {
   label: string; onPress: () => void; children: ReactNode; wide?: boolean; theme?: GameTheme;
 }) {
+  const lastPointer = useRef(0);
   return (
     <button type="button" aria-label={label}
-      onPointerDown={(e) => { e.preventDefault(); onPress(); }}
-      className={`flex h-14 ${wide ? "flex-[1.6]" : "flex-1"} items-center justify-center transition active:translate-y-0.5 active:shadow-none ${THEMES[theme].pad}`}>
+      onPointerDown={(e) => {
+        e.preventDefault();
+        lastPointer.current = performance.now();
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+        onPress();
+      }}
+      onClick={() => {
+        // Keyboard / assistive activation only; pointer presses already fired.
+        if (performance.now() - lastPointer.current > 600) onPress();
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+      className={`pad-btn flex h-14 ${wide ? "flex-[1.6]" : "flex-1"} touch-none select-none items-center justify-center transition active:translate-y-0.5 active:shadow-none ${THEMES[theme].pad}`}>
       {children}
     </button>
   );
@@ -314,13 +325,20 @@ export function PadButton({ label, onPress, children, wide, theme = "neon" }: {
 export function HoldButton({ label, onHold, children, wide, theme = "neon" }: {
   label: string; onHold: (held: boolean) => void; children: ReactNode; wide?: boolean; theme?: GameTheme;
 }) {
-  const release = () => onHold(false);
+  const held = useRef(false);
+  const release = () => { if (held.current) { held.current = false; onHold(false); } };
   return (
     <button type="button" aria-label={label}
-      onPointerDown={(e) => { e.preventDefault(); onHold(true); }}
-      onPointerUp={release} onPointerLeave={release} onPointerCancel={release}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        // Capture so sliding a thumb off the button doesn't drop the hold,
+        // and a second finger can press another button at the same time.
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+        held.current = true; onHold(true);
+      }}
+      onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
       onContextMenu={(e) => e.preventDefault()}
-      className={`flex h-14 ${wide ? "flex-[1.6]" : "flex-1"} touch-none select-none items-center justify-center transition active:translate-y-0.5 active:shadow-none ${THEMES[theme].pad}`}>
+      className={`pad-btn flex h-14 ${wide ? "flex-[1.6]" : "flex-1"} touch-none select-none items-center justify-center transition active:translate-y-0.5 active:shadow-none ${THEMES[theme].pad}`}>
       {children}
     </button>
   );
@@ -331,10 +349,10 @@ export function Hud({ items, theme = "neon" }: {
 }) {
   const t = THEMES[theme];
   return (
-    <div className="flex flex-wrap items-stretch justify-center gap-2">
+    <div className="game-hud flex flex-wrap items-stretch justify-center gap-2">
       {items.map((it) => (
-        <div key={it.label} className={`min-w-0 flex-1 ${items.length <= 4 ? "basis-[21%]" : "basis-[27%]"} px-2 py-1.5 text-center sm:flex-none sm:basis-auto sm:px-5 ${t.hudBox}`}>
-          <div className={`whitespace-nowrap text-[10px] font-semibold tracking-[0.14em] ${t.hudLabel}`}>{it.label}</div>
+        <div key={it.label} className={`min-w-0 flex-1 basis-0 px-1 py-1.5 text-center sm:flex-none sm:basis-auto sm:px-5 ${t.hudBox}`}>
+          <div className={`truncate whitespace-nowrap text-[10px] font-semibold tracking-[0.1em] ${t.hudLabel}`}>{it.label}</div>
           <div className={`${t.hudValue} whitespace-nowrap leading-tight`} style={{ color: it.color ?? t.hudDefault }}>{it.value}</div>
         </div>
       ))}

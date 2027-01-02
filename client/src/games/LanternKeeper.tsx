@@ -14,6 +14,9 @@ export function LanternKeeper({ accent, best, onScore }: GameProps) {
   const reported = useRef(false);
   const keys = useRef<Set<string>>(new Set());
   const pointer = useRef<{ x: number; y: number } | null>(null);
+  // Touch drags are relative (anchored at the keeper) so the thumb never
+  // covers the character; mouse drags stay absolute, as before.
+  const drag = useRef<{ id: number; relative: boolean; fingerX: number; fingerY: number; targetX: number; targetY: number } | null>(null);
   const st = useRef({
     x: W / 2, y: H / 2, light: 155, time: 0, flies: 0, invuln: 0,
     fireflies: [] as Fly[], shades: [] as Shade[], shadeIn: 4,
@@ -35,6 +38,7 @@ export function LanternKeeper({ accent, best, onScore }: GameProps) {
     s.x = W / 2; s.y = H / 2; s.light = 155; s.time = 0; s.flies = 0;
     s.invuln = 0; s.fireflies = []; s.shades = []; s.shadeIn = 4;
     for (let i = 0; i < 5; i++) spawnFly();
+    pointer.current = null; drag.current = null;
     reported.current = false;
     setHud({ score: 0, flies: 0, light: 100 }); setPhase("playing");
   }, [spawnFly]);
@@ -282,26 +286,54 @@ export function LanternKeeper({ accent, best, onScore }: GameProps) {
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
   };
 
+  const beginDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    if (phaseRef.current !== "playing" || drag.current) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+    const p = toGame(e);
+    const relative = e.pointerType === "touch";
+    drag.current = {
+      id: e.pointerId, relative, fingerX: p.x, fingerY: p.y,
+      targetX: st.current.x, targetY: st.current.y,
+    };
+    pointer.current = relative ? { x: st.current.x, y: st.current.y } : p;
+  };
+  const moveDrag = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.id) return;
+    const p = toGame(e);
+    pointer.current = d.relative
+      ? {
+          x: Math.min(W - 20, Math.max(20, d.targetX + (p.x - d.fingerX))),
+          y: Math.min(H - 20, Math.max(20, d.targetY + (p.y - d.fingerY))),
+        }
+      : p;
+  };
+  const endDrag = (e: React.PointerEvent) => {
+    if (drag.current && e.pointerId !== drag.current.id) return;
+    drag.current = null; pointer.current = null;
+  };
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="watercolour" items={[
         { label: "SCORE", value: hud.score },
         { label: "FIREFLIES", value: hud.flies, color: "#fcd34d" },
         { label: "LIGHT", value: `${hud.light}%`, color: hud.light < 25 ? "#fda4af" : undefined },
         { label: "BEST", value: Math.max(best, hud.score), color: "#fcd34d" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-[26px] border-2 border-[#7c5a36]/70 shadow-[0_10px_34px_rgba(0,0,0,0.5)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-[26px] border-2 border-[#7c5a36]/70 shadow-[0_10px_34px_rgba(0,0,0,0.5)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Lantern Keeper game board"
           className="block h-auto w-full touch-none select-none"
-          onPointerDown={(e) => { e.preventDefault(); if (phaseRef.current === "playing") pointer.current = toGame(e); }}
-          onPointerMove={(e) => { if (pointer.current) pointer.current = toGame(e); }}
-          onPointerUp={() => { pointer.current = null; }}
-          onPointerLeave={() => { pointer.current = null; }}
-          onPointerCancel={() => { pointer.current = null; }} />
+          onPointerDown={beginDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerLeave={endDrag}
+          onPointerCancel={endDrag} />
         {phase === "ready" && <Overlay theme="watercolour" accent={accent} title="LANTERN KEEPER" sub="Your light is always shrinking. Catch fireflies to feed the flame — and watch for red eyes in the dark. Shades recoil from strong light but lunge when it fades, and every touch steals your glow." actionLabel="Insert coin · Light up" onAction={start} />}
         {phase === "over" && <Overlay theme="watercolour" accent={accent} title="THE DARK WINS" sub={`Score ${hud.score} — ${hud.flies} fireflies kept you lit. The shades are patient.`} actionLabel="Relight the lantern" onAction={start} />}
       </div>
-      <p className="text-center font-hand text-xl text-[#c9b48a]">Drag to walk toward your finger, or use arrow / WASD keys</p>
+      <p className="game-hint text-center font-hand text-xl text-[#c9b48a]">Drag anywhere — the keeper follows your thumb&apos;s movement · arrow / WASD keys also work</p>
     </div>
   );
 }

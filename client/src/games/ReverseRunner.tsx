@@ -328,7 +328,7 @@ export function ReverseRunner({ accent, best, onScore }: GameProps) {
   }, [jump]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="vhs" items={[
         { label: "LEG", value: hud.leg, color: "#38bdf8" },
         { label: "TAPE TIME", value: `${hud.time}s` },
@@ -336,13 +336,13 @@ export function ReverseRunner({ accent, best, onScore }: GameProps) {
         { label: "SCORE", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#fde047" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-sm border-2 border-[#3a5878] shadow-[0_12px_36px_rgba(0,0,0,0.6)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-sm border-2 border-[#3a5878] shadow-[0_12px_36px_rgba(0,0,0,0.6)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Reverse Runner game board"
           className="block h-auto w-full touch-none select-none"
           onPointerDown={(e) => { e.preventDefault(); jump(); }} />
         {phase === "ready" && (
           <Overlay theme="vhs" accent={accent} title="REVERSE RUNNER"
-            sub="Run the track to the TURN line — your run is recorded on tape. Then the tape rewinds and you run it backwards, while your own ghost replays forwards straight at you. Jump over yourself."
+            sub="Run the track to the TURN line — your run is recorded on tape. Then the tape rewinds and you run it backwards, while your own ghost replays forwards straight at you. Tap JUMP to jump, tap again mid-air for a second jump — and jump over yourself."
             actionLabel="Insert coin · Record" onAction={start} />
         )}
         {phase === "done" && (
@@ -350,7 +350,7 @@ export function ReverseRunner({ accent, best, onScore }: GameProps) {
             actionLabel="Record again" onAction={start} />
         )}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px]">
+      <div className="game-pads mx-auto flex w-full max-w-[640px]">
         <PadButton theme="vhs" label="Jump" wide onPress={jump}>
           <span className="inline-flex items-center gap-2 font-lcd text-2xl font-bold tracking-widest">
             {phase === "back" ? <Rewind size={22} /> : <ArrowBigUpDash size={22} />}
@@ -358,7 +358,7 @@ export function ReverseRunner({ accent, best, onScore }: GameProps) {
           </span>
         </PadButton>
       </div>
-      <p className="text-center font-lcd text-lg text-[#6b8cae]">Tap, click or Space to jump — double-tap for a second jump</p>
+      <p className="game-hint text-center font-lcd text-lg text-[#6b8cae]">Tap JUMP (or the board) to jump — tap again mid-air for a second jump · keyboard: Space / ↑</p>
     </div>
   );
 }

@@ -26,7 +26,14 @@ export function InkSplit({ accent, best, onScore }: GameProps) {
   const phaseRef = useRef(phase); phaseRef.current = phase;
   const reported = useRef(false);
   const keys = useRef<Set<string>>(new Set());
-  const drag = useRef<{ y: number; moved: boolean } | null>(null);
+  // y is the steering target; startY/blobY anchor a relative touch drag so
+  // the blob doesn't jump to wherever the thumb landed. moved flips once
+  // the finger travels past threshold (in game units) from startY — that
+  // is what separates a steering drag from a tap-to-split.
+  const drag = useRef<{
+    id: number; relative: boolean; startY: number; y: number; blobY: number;
+    threshold: number; moved: boolean; at: number;
+  } | null>(null);
   const st = useRef({
     y: 180, vy: 0, size: 31, split: false, offset: 0,
     walls: [] as Wall[], drops: [] as Drop[], wallIn: 1.6, dropIn: 2,
@@ -38,6 +45,7 @@ export function InkSplit({ accent, best, onScore }: GameProps) {
     s.y = 180; s.vy = 0; s.size = 31; s.split = false; s.offset = 0;
     s.walls = []; s.drops = []; s.wallIn = 1.7; s.dropIn = 1.2;
     s.dist = 0; s.speed = 228; s.invuln = 0; s.dropsGot = 0; s.wallsPassed = 0; s.shake = 0;
+    drag.current = null;
     reported.current = false;
     setHud({ score: 0, size: 100, split: false }); setPhase("playing");
   }, []);
@@ -310,34 +318,61 @@ export function InkSplit({ accent, best, onScore }: GameProps) {
     return ((e.clientY - rect.top) / rect.height) * H;
   };
 
+  const beginDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    if (drag.current) return; // a second thumb (e.g. on SPLIT) must not reset steering
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+    const rect = (e.currentTarget as HTMLCanvasElement).getBoundingClientRect();
+    const y = toGameY(e);
+    drag.current = {
+      id: e.pointerId, relative: e.pointerType === "touch",
+      startY: y, y: st.current.y, blobY: st.current.y,
+      // ~12 CSS px of travel, whatever the canvas scale — forgiving for
+      // thumb jitter, quick enough that steering still feels immediate.
+      threshold: (12 * H) / Math.max(1, rect.height),
+      moved: false, at: performance.now(),
+    };
+  };
+  const moveDrag = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.id) return;
+    const y = toGameY(e);
+    if (Math.abs(y - d.startY) > d.threshold) d.moved = true;
+    if (d.moved) {
+      d.y = d.relative
+        ? Math.min(H, Math.max(0, d.blobY + (y - d.startY)))
+        : y;
+    }
+  };
+  const endDrag = (e: React.PointerEvent, tap: boolean) => {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.id) return;
+    drag.current = null;
+    // A quick, near-stationary press is a tap; a long hold that never
+    // steered shouldn't split on release.
+    if (tap && !d.moved && performance.now() - d.at < 600) toggle();
+  };
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="doodle" items={[
         { label: "SCORE", value: hud.score },
         { label: "INK", value: `${hud.size}%`, color: hud.size < 30 ? "#b03a3a" : undefined },
         { label: "FORM", value: hud.split ? "SPLIT" : "WHOLE" },
         { label: "BEST", value: Math.max(best, hud.score), color: "#8a5a00" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] rotate-[-0.4deg] overflow-hidden rounded-[6px] border-2 border-[#d8cfb8] bg-[#f7f3e8] shadow-[0_12px_28px_rgba(0,0,0,0.45)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] rotate-[-0.4deg] overflow-hidden rounded-[6px] border-2 border-[#d8cfb8] bg-[#f7f3e8] shadow-[0_12px_28px_rgba(0,0,0,0.45)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Ink Split game board"
           className="block h-auto w-full touch-none select-none"
-          onPointerDown={(e) => { e.preventDefault(); drag.current = { y: toGameY(e), moved: false }; }}
-          onPointerMove={(e) => {
-            if (!drag.current) return;
-            const y = toGameY(e);
-            if (Math.abs(y - drag.current.y) > 14) drag.current.moved = true;
-            drag.current.y = y;
-          }}
-          onPointerUp={() => {
-            if (drag.current && !drag.current.moved) toggle();
-            drag.current = null;
-          }}
-          onPointerLeave={() => { drag.current = null; }}
-          onPointerCancel={() => { drag.current = null; }} />
+          onPointerDown={beginDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={(e) => endDrag(e, true)}
+          onPointerLeave={(e) => endDrag(e, false)}
+          onPointerCancel={(e) => endDrag(e, false)} />
         {phase === "ready" && <Overlay theme="doodle" accent={accent} title="INK SPLIT" sub="You're a blob. Some walls have two small gaps — split in two to slip through. Others have one big gap — merge back together. Splitting costs ink, amber drops restore it, and walls tear chunks off you." actionLabel="Insert coin · Splodge" onAction={start} />}
         {phase === "over" && <Overlay theme="doodle" accent={accent} title="ALL SPLIT UP" sub={`Score ${hud.score}. You ran out of ink — grab more drops next run.`} actionLabel="Splodge again" onAction={start} />}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] gap-2">
         <PadButton theme="doodle" label="Steer up" onPress={() => { st.current.vy = -330; }}><ChevronUp size={26} /></PadButton>
         <PadButton theme="doodle" label="Split or merge" wide onPress={toggle}>
           <span className="inline-flex items-center gap-2 font-hand text-2xl font-bold">
@@ -346,7 +381,7 @@ export function InkSplit({ accent, best, onScore }: GameProps) {
         </PadButton>
         <PadButton theme="doodle" label="Steer down" onPress={() => { st.current.vy = 330; }}><ChevronDown size={26} /></PadButton>
       </div>
-      <p className="text-center font-hand text-xl text-[#a89a7d]">Drag to steer, tap to split / merge — or ↑ ↓ and Space</p>
+      <p className="game-hint text-center font-hand text-xl text-[#a89a7d]">Drag up / down to steer · quick tap or the SPLIT pad to split / merge · ↑ ↓ + Space also work</p>
     </div>
   );
 }

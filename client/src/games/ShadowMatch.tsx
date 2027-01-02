@@ -19,7 +19,15 @@ export function ShadowMatch({ accent, best, onScore }: GameProps) {
   const phaseRef = useRef(phase); phaseRef.current = phase;
   const reported = useRef(false);
   const keys = useRef({ left: false, right: false, up: false, down: false });
-  const dragging = useRef(false);
+  // Touch drag is relative (finger start + lamp start recorded on
+  // pointerdown, lamp = start + delta): no jump on touch-down, the finger
+  // can start anywhere clear of the lamp/shadow, and the full lamp range
+  // stays reachable. A fixed above-finger offset would teleport the lamp
+  // on every touch and make low lamp positions awkward. Mouse stays absolute.
+  const drag = useRef<{
+    id: number; relative: boolean;
+    fingerX: number; fingerY: number; lampX: number; lampY: number;
+  } | null>(null);
   const st = useRef({
     round: 0, score: 0, hits: 0, timeLeft: 14,
     light: { x: 90, y: 190 },
@@ -267,16 +275,51 @@ export function ShadowMatch({ accent, best, onScore }: GameProps) {
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, [lock]);
 
-  const toGame = (e: React.PointerEvent) => {
+  const toGame = (e: React.PointerEvent): { x: number; y: number } | null => {
     const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    if (!rect) return null;
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * W,
+      y: ((e.clientY - rect.top) / rect.height) * H,
+    };
+  };
+
+  const setLamp = (x: number, y: number) => {
     const s = st.current;
-    s.light.x = Math.max(38, Math.min(238, ((e.clientX - rect.left) / rect.width) * W));
-    s.light.y = Math.max(52, Math.min(322, ((e.clientY - rect.top) / rect.height) * H));
+    s.light.x = Math.max(38, Math.min(238, x));
+    s.light.y = Math.max(52, Math.min(322, y));
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const pos = toGame(e);
+    if (!pos || drag.current) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+    const relative = e.pointerType === "touch";
+    drag.current = {
+      id: e.pointerId, relative,
+      fingerX: pos.x, fingerY: pos.y,
+      lampX: st.current.light.x, lampY: st.current.light.y,
+    };
+    // Touch: lamp stays put until the finger actually moves.
+    if (!relative) setLamp(pos.x, pos.y);
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const pos = toGame(e);
+    if (!pos) return;
+    if (d.relative) setLamp(d.lampX + (pos.x - d.fingerX), d.lampY + (pos.y - d.fingerY));
+    else setLamp(pos.x, pos.y);
+  };
+
+  const onPointerEnd = (e: React.PointerEvent) => {
+    if (drag.current?.id === e.pointerId) drag.current = null;
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="noir" items={[
         { label: "ACT", value: `${hud.round} / ${ROUNDS}`, color: "#f5c86b" },
         { label: "MATCH", value: `${hud.match}%`, color: hud.match >= 80 ? "#4ade80" : undefined },
@@ -284,13 +327,13 @@ export function ShadowMatch({ accent, best, onScore }: GameProps) {
         { label: "SCORE", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#f5c86b" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-none border border-[#f5c86b]/40 shadow-[0_12px_36px_rgba(0,0,0,0.7)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-none border border-[#f5c86b]/40 shadow-[0_12px_36px_rgba(0,0,0,0.7)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Shadow Match game board"
           className="block h-auto w-full touch-none select-none"
-          onPointerDown={(e) => { e.preventDefault(); dragging.current = true; toGame(e); }}
-          onPointerMove={(e) => { if (dragging.current) toGame(e); }}
-          onPointerUp={() => { dragging.current = false; }}
-          onPointerLeave={() => { dragging.current = false; }} />
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd} />
         {phase === "ready" && (
           <Overlay theme="noir" accent={accent} title="SHADOW MATCH"
             sub="You control the lamp, not the performer. Move it to stretch and slide the shadow until it matches the amber outline (80%+), then lock it in. 8 acts."
@@ -305,7 +348,7 @@ export function ShadowMatch({ accent, best, onScore }: GameProps) {
       {message && phase === "playing" && (
         <p className="text-center font-cinzel text-sm font-bold tracking-wide text-[#f5c86b]" role="status">{message}</p>
       )}
-      <div className="mx-auto flex w-full max-w-[640px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] gap-2">
         <HoldButton theme="noir" label="Move lamp left" onHold={(h) => { keys.current.left = h; }}><ChevronLeft size={24} /></HoldButton>
         <HoldButton theme="noir" label="Move lamp up" onHold={(h) => { keys.current.up = h; }}><ChevronUp size={24} /></HoldButton>
         <HoldButton theme="noir" label="Move lamp down" onHold={(h) => { keys.current.down = h; }}><ChevronDown size={24} /></HoldButton>
@@ -316,7 +359,7 @@ export function ShadowMatch({ accent, best, onScore }: GameProps) {
           </span>
         </PadButton>
       </div>
-      <p className="text-center text-sm text-[#8a7a52]">Drag the lamp, or arrow keys · Space locks the match</p>
+      <p className="game-hint text-center text-sm text-[#8a7a52]">Drag anywhere to move the lamp, hold the arrows to nudge, tap LOCK at 80%+ · arrow keys + Space on keyboard</p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ChevronDown, ChevronLeft, ChevronRight, Pause, Play, RotateCw } from "lucide-react";
 import { roundRect, sfx, type GameProps } from "./shared";
-import { Hud, Overlay, PadButton } from "./ui";
+import { HoldButton, Hud, Overlay, PadButton } from "./ui";
 
 const COLS = 10, ROWS = 20, CELL = 24, W = COLS * CELL, H = ROWS * CELL;
 
@@ -27,6 +27,9 @@ export function Blockfall({ accent, best, onScore }: GameProps) {
   const [hud, setHud] = useState({ score: 0, lines: 0, level: 1 });
   const phaseRef = useRef(phase); phaseRef.current = phase;
   const reported = useRef(false);
+  // Board gesture: horizontal drag steps the piece column by column, a tap
+  // rotates, and a downward flick (with no sideways step) hard-drops.
+  const gesture = useRef<{ x: number; y: number; lastX: number; stepped: boolean } | null>(null);
   const st = useRef({
     grid: emptyGrid(), piece: null as Piece | null, next: Math.floor(Math.random() * 7),
     score: 0, lines: 0, level: 1, acc: 0, softDrop: false,
@@ -160,7 +163,9 @@ export function Blockfall({ accent, best, onScore }: GameProps) {
     };
 
     const loop = (now: number) => {
-      const dt = now - last; last = now;
+      // Clamp dt so returning from a hidden tab doesn't drop the piece
+      // many rows (or end the run) in one frame.
+      const dt = Math.min(50, now - last); last = now;
       const s = st.current;
       if (phaseRef.current === "playing") {
         const interval = s.softDrop ? 36 : Math.max(90, 720 - (s.level - 1) * 65);
@@ -195,16 +200,41 @@ export function Blockfall({ accent, best, onScore }: GameProps) {
   }, [hardDrop, move, rotate, start]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="flat" items={[
         { label: "SCORE", value: hud.score, color: "#111827" },
         { label: "LINES", value: hud.lines },
         { label: "LEVEL", value: hud.level },
         { label: "BEST", value: Math.max(best, hud.score), color: "#b45309" },
       ]} />
-      <div className="mx-auto flex items-start justify-center gap-3">
-        <div className="relative overflow-hidden rounded-lg border border-[#e5e7eb] bg-[#fafaf8]">
-          <canvas ref={canvasRef} width={W} height={H} aria-label="Blockfall game board" className="block h-auto w-[min(62vw,240px)] touch-none select-none" />
+      <div className="mx-auto flex items-start justify-center gap-2 sm:gap-3">
+        <div className="game-frame relative overflow-hidden rounded-lg border border-[#e5e7eb] bg-[#fafaf8]">
+          <canvas ref={canvasRef} width={W} height={H} aria-label="Blockfall game board"
+            className="block h-auto w-[min(252px,calc(100vw-120px))] touch-none select-none sm:w-[240px]"
+            onPointerDown={(e) => {
+              if (phaseRef.current !== "playing") return;
+              try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+              gesture.current = { x: e.clientX, y: e.clientY, lastX: e.clientX, stepped: false };
+            }}
+            onPointerMove={(e) => {
+              const g = gesture.current;
+              if (!g || phaseRef.current !== "playing") return;
+              // One column per ~22px of sideways drag.
+              while (Math.abs(e.clientX - g.lastX) >= 22) {
+                const dir = Math.sign(e.clientX - g.lastX);
+                move(dir);
+                g.lastX += dir * 22;
+                g.stepped = true;
+              }
+            }}
+            onPointerUp={(e) => {
+              const g = gesture.current; gesture.current = null;
+              if (!g || phaseRef.current !== "playing") return;
+              const dx = e.clientX - g.x, dy = e.clientY - g.y;
+              if (!g.stepped && dy > 40 && dy > Math.abs(dx)) hardDrop();
+              else if (!g.stepped && Math.max(Math.abs(dx), Math.abs(dy)) < 12) rotate();
+            }}
+            onPointerCancel={() => { gesture.current = null; }} />
           {phase === "ready" && <Overlay theme="flat" accent={accent} title="BLOCKFALL" sub="Stack the falling blocks and clear full lines. Four at once is the big one." actionLabel="Insert coin · Play" onAction={start} />}
           {phase === "paused" && <Overlay theme="flat" accent={accent} title="PAUSED" actionLabel="Resume" onAction={() => setPhase("playing")} />}
           {phase === "over" && <Overlay theme="flat" accent={accent} title="TOPPED OUT" sub={`Score ${hud.score} · ${hud.lines} lines · level ${hud.level}.`} actionLabel="Play again" onAction={start} />}
@@ -212,29 +242,25 @@ export function Blockfall({ accent, best, onScore }: GameProps) {
         <div className="flex flex-col gap-2">
           <div className="rounded-lg border border-[#e5e7eb] bg-white p-2 text-center">
             <div className="pb-1 text-[10px] font-semibold tracking-[0.18em] text-[#9ca3af]">NEXT</div>
-            <canvas ref={nextRef} width={96} height={72} aria-label="Next block preview" className="block h-auto w-[76px] sm:w-[96px]" />
+            <canvas ref={nextRef} width={96} height={72} aria-label="Next block preview" className="block h-auto w-[68px] sm:w-[96px]" />
           </div>
           {phase === "playing"
-            ? <button type="button" onClick={() => setPhase("paused")} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3 py-2 text-sm font-semibold text-[#1f2937]"><Pause size={15} /> Pause</button>
+            ? <button type="button" onClick={() => setPhase("paused")} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-2 py-2 text-sm font-semibold text-[#1f2937] sm:px-3"><Pause size={15} /> Pause</button>
             : phase === "paused"
-              ? <button type="button" onClick={() => setPhase("playing")} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3 py-2 text-sm font-semibold text-[#1f2937]"><Play size={15} /> Resume</button>
+              ? <button type="button" onClick={() => setPhase("playing")} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-2 py-2 text-sm font-semibold text-[#1f2937] sm:px-3"><Play size={15} /> Resume</button>
               : null}
         </div>
       </div>
-      <div className="mx-auto flex w-full max-w-[440px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[440px] gap-2">
         <PadButton theme="flat" label="Move left" onPress={() => move(-1)}><ChevronLeft size={26} /></PadButton>
         <PadButton theme="flat" label="Move right" onPress={() => move(1)}><ChevronRight size={26} /></PadButton>
         <PadButton theme="flat" label="Rotate block" onPress={rotate}><RotateCw size={24} /></PadButton>
-        <button type="button" aria-label="Soft drop"
-          onPointerDown={(e) => { e.preventDefault(); st.current.softDrop = true; }}
-          onPointerUp={() => { st.current.softDrop = false; }}
-          onPointerLeave={() => { st.current.softDrop = false; }}
-          className="flex h-14 flex-1 items-center justify-center rounded-xl border border-[#e5e7eb] bg-white text-[#1f2937] shadow-[0_2px_0_#e5e7eb] transition active:translate-y-0.5 active:shadow-none">
+        <HoldButton theme="flat" label="Soft drop" onHold={(held) => { st.current.softDrop = held; }}>
           <ChevronDown size={26} />
-        </button>
+        </HoldButton>
         <PadButton theme="flat" label="Hard drop" onPress={hardDrop}><ArrowDownToLine size={24} /></PadButton>
       </div>
-      <p className="text-center text-xs text-[#9ca3af]">← → move · ↑ rotate · ↓ soft drop · Space hard drop</p>
+      <p className="game-hint text-center text-xs text-[#9ca3af]">Drag ← → move · tap rotate · flick ↓ drop · pad or arrow keys work too</p>
     </div>
   );
 }

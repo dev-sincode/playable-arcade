@@ -258,14 +258,14 @@ export function PaperFold({ accent, best, onScore }: GameProps) {
   }, [jump, fold]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="paper" items={[
         { label: "LEVEL", value: `${hud.level} / ${LEVELS.length}`, color: "#c0392b" },
         { label: "CRANES", value: hud.cranes },
         { label: "SCORE", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#b8860b" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-md border-2 border-[#d8c9a3] shadow-[0_12px_32px_rgba(90,70,40,0.35)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-md border-2 border-[#d8c9a3] shadow-[0_12px_32px_rgba(90,70,40,0.35)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Paper Fold game board"
           className="block h-auto w-full touch-none select-none" />
         {phase === "ready" && (
@@ -279,7 +279,7 @@ export function PaperFold({ accent, best, onScore }: GameProps) {
             actionLabel="Fold again" onAction={start} />
         )}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] gap-2">
         <HoldButton theme="paper" label="Move left" onHold={(h) => { keys.current.left = h; }}>
           <ChevronLeft size={26} />
         </HoldButton>
@@ -297,7 +297,7 @@ export function PaperFold({ accent, best, onScore }: GameProps) {
           </span>
         </PadButton>
       </div>
-      <p className="text-center text-sm text-[#a08c5f]">← → move · Space jump · F folds the page along the crease</p>
+      <p className="game-hint text-center text-sm text-[#a08c5f]">Hold ◀ ▶ to move, tap FOLD to fold the page, tap JUMP · ← →, F and Space on keyboard</p>
     </div>
   );
 }

@@ -27,6 +27,7 @@ export function HitArrows({ accent, best, onScore }: GameProps) {
   const reported = useRef(false);
   const charging = useRef(false);
   const keys = useRef({ up: false, down: false });
+  const aimDrag = useRef<number | null>(null); // pointerId of the aiming finger
   const st = useRef({
     level: 0, arrow: 0, score: 0, bullseyes: 0,
     angle: 20, power: 0, wind: 0, t: 0,
@@ -362,13 +363,18 @@ export function HitArrows({ accent, best, onScore }: GameProps) {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
     const px = ((e.clientX - rect.left) / rect.width) * W;
-    const py = ((e.clientY - rect.top) / rect.height) * H;
+    // Aim is the angle from the bow to the pointer, so players naturally
+    // point at the target — and a fingertip there covers it. For touch/pen,
+    // lift the aim point above the fingertip; the dotted guide shows the
+    // true angle and ▲ ▼ fine-tune. Mouse aim is unchanged.
+    const lift = e.pointerType === "mouse" ? 0 : 48;
+    const py = ((e.clientY - rect.top) / rect.height) * H - lift;
     const angle = (Math.atan2(BOW.y - py, Math.max(30, px - BOW.x)) * 180) / Math.PI;
     st.current.angle = Math.max(-4, Math.min(56, angle));
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="archery" items={[
         { label: "LEVEL", value: `${hud.level} / ${LEVELS}`, color: "#c0392b" },
         { label: "ARROW", value: `${hud.arrow} / ${ARROWS_PER_LEVEL}` },
@@ -376,10 +382,10 @@ export function HitArrows({ accent, best, onScore }: GameProps) {
         { label: "POINTS", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#b8860b" },
       ]} />
-      <div className="mx-auto flex w-full max-w-[640px] gap-2" role="group" aria-label="Difficulty">
+      <div className="game-extra mx-auto flex w-full max-w-[640px] gap-2" role="group" aria-label="Difficulty">
         {(Object.keys(DIFF) as Difficulty[]).map((d) => (
           <button key={d} type="button" onClick={() => pickDifficulty(d)} aria-pressed={difficulty === d}
-            className={`flex-1 rounded-md border-2 px-2 py-2 text-center transition active:scale-[0.98] ${
+            className={`min-h-[52px] flex-1 touch-manipulation rounded-md border-2 px-2 py-2 text-center transition active:scale-[0.98] ${
               difficulty === d
                 ? "border-[#5a3a1a] bg-[#7a4a21] text-[#f3e5c3] shadow-[3px_3px_0_rgba(90,58,26,0.4)]"
                 : "border-[#d9bd8a] bg-[#faf0d7] text-[#7a5c38]"
@@ -389,14 +395,24 @@ export function HitArrows({ accent, best, onScore }: GameProps) {
           </button>
         ))}
       </div>
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-md border-2 border-[#d9bd8a] shadow-[0_12px_32px_rgba(90,58,26,0.35)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-md border-2 border-[#d9bd8a] shadow-[0_12px_32px_rgba(90,58,26,0.35)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Hit the Arrows game board"
           className="block h-auto w-full touch-none select-none"
-          onPointerDown={(e) => { e.preventDefault(); if (phaseRef.current === "aiming") aimAt(e); }}
-          onPointerMove={(e) => { if (e.buttons > 0 && phaseRef.current === "aiming") aimAt(e); }} />
+          onPointerDown={(e) => {
+            e.preventDefault();
+            if (phaseRef.current !== "aiming" || aimDrag.current !== null) return;
+            aimDrag.current = e.pointerId;
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* mouse */ }
+            aimAt(e);
+          }}
+          onPointerMove={(e) => {
+            if (aimDrag.current === e.pointerId && e.buttons > 0 && phaseRef.current === "aiming") aimAt(e);
+          }}
+          onPointerUp={(e) => { if (aimDrag.current === e.pointerId) aimDrag.current = null; }}
+          onPointerCancel={(e) => { if (aimDrag.current === e.pointerId) aimDrag.current = null; }} />
         {phase === "ready" && (
           <Overlay theme="archery" accent={accent} title="HIT THE ARROWS"
-            sub={`Six levels, three arrows each, the target stepping back every level. Drag on the range (or ↑ ↓) to aim, then hold DRAW and release to loose. Playing on ${DIFF[difficulty].label}: ${DIFF[difficulty].blurb.toLowerCase()}.`}
+            sub={`Six levels, three arrows each, the target stepping back every level. Drag on the range to aim (aim sits just above your fingertip; ▲ ▼ fine-tune), then hold DRAW and release to loose. Playing on ${DIFF[difficulty].label}: ${DIFF[difficulty].blurb.toLowerCase()}.`}
             actionLabel="Insert coin · Shoot" onAction={start} />
         )}
         {phase === "done" && (
@@ -407,7 +423,7 @@ export function HitArrows({ accent, best, onScore }: GameProps) {
       {message && phase !== "done" && (
         <p className="text-center font-cinzel text-sm font-bold tracking-wide text-[#7a4a21]" role="status">{message}</p>
       )}
-      <div className="mx-auto flex w-full max-w-[640px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] gap-2">
         <HoldButton theme="archery" label="Aim up" onHold={(h) => { keys.current.up = h; }}>
           <ChevronUp size={26} />
         </HoldButton>
@@ -424,7 +440,7 @@ export function HitArrows({ accent, best, onScore }: GameProps) {
           </span>
         </HoldButton>
       </div>
-      <p className="text-center text-sm text-[#a98a58]">Drag to aim · hold Space to draw · gold ring is worth 10</p>
+      <p className="game-hint text-center text-sm text-[#a98a58]">Drag to aim · ▲ ▼ fine-tune · hold DRAW, release to loose · keyboard: ↑ ↓ + Space · gold ring = 10</p>
     </div>
   );
 }

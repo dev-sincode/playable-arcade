@@ -4,7 +4,7 @@ import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
   AudioWaveform, Biohazard, Blocks, BrickWall, Bug, Coins, Contrast, Crosshair, Droplets,
   Flashlight, FlipHorizontal2, Gamepad2, Ghost, LayoutGrid, Magnet, Medal, Orbit, Origami,
-  Palette, Radar, Rewind, Rocket, Sparkles, SunMoon, Target, Trash2, Trophy, Volume2,
+  Maximize2, Minimize2, Palette, Radar, Rewind, Rocket, Sparkles, SunMoon, Target, Trash2, Trophy, Volume2, X,
   VolumeX, Waves, Wind, Worm, type LucideIcon,
 } from "lucide-react";
 import { api } from "./api";
@@ -43,7 +43,7 @@ const GAMES: GameMeta[] = [
   {
     id: "breaker", name: "Neon Breaker", genre: "Brick breaker", accent: "#22d3ee", icon: BrickWall,
     tagline: "Smash every glowing brick across 3 levels.",
-    controls: "Drag, mouse, or ← →",
+    controls: "Drag to move the paddle",
     tech: ["Canvas 2D", "requestAnimationFrame", "Delta-time physics", "Pointer Events"],
     how: [
       "One rAF loop steps the ball with delta time, so speed is identical on 60Hz and 120Hz screens.",
@@ -54,7 +54,7 @@ const GAMES: GameMeta[] = [
   {
     id: "blockfall", name: "Blockfall", genre: "Falling blocks", accent: "#a78bfa", icon: Blocks,
     tagline: "Stack, clear lines, chase the four-line clear.",
-    controls: "Pad, arrows, Space to drop",
+    controls: "Pad or swipe · DROP button",
     tech: ["Canvas 2D", "Grid state machine", "Wall kicks", "Ghost piece"],
     how: [
       "The board is a plain 10×20 grid of colours; rendering is a pure function of that state.",
@@ -65,7 +65,7 @@ const GAMES: GameMeta[] = [
   {
     id: "snake", name: "Snake Circuit", genre: "Arcade classic", accent: "#4ade80", icon: Worm,
     tagline: "Eat, grow, speed up. Don't bite yourself.",
-    controls: "Swipe, pad, or WASD",
+    controls: "Swipe or D-pad",
     tech: ["Canvas 2D", "Fixed timestep", "Input queue", "Swipe gestures"],
     how: [
       "Logic ticks on a fixed timestep while rendering runs free — the classic game-loop split.",
@@ -76,7 +76,7 @@ const GAMES: GameMeta[] = [
   {
     id: "merge", name: "Merge 2048", genre: "Number puzzle", accent: "#fbbf24", icon: LayoutGrid,
     tagline: "Slide, merge, double — reach the golden tile.",
-    controls: "Swipe, pad, or arrows",
+    controls: "Swipe or D-pad",
     tech: ["React state", "DOM rendering", "Matrix transpose", "Pure move function"],
     how: [
       "All four directions reuse one slide-and-merge row function; vertical moves transpose the board first.",
@@ -87,7 +87,7 @@ const GAMES: GameMeta[] = [
   {
     id: "runner", name: "Void Runner", genre: "Endless runner", accent: "#f471b5", icon: Rocket,
     tagline: "Double-jump the spikes, duck the drones.",
-    controls: "Tap / Space to jump, ↓ to duck",
+    controls: "Tap to jump · hold DUCK",
     tech: ["Canvas 2D", "Gravity & velocity", "Parallax layers", "Procedural spawns"],
     how: [
       "Jumping is just initial velocity against gravity; the double jump resets velocity mid-air.",
@@ -98,7 +98,7 @@ const GAMES: GameMeta[] = [
   {
     id: "echo", name: "Echo Maze", genre: "Sonar stealth", accent: "#2dd4bf", icon: Radar,
     tagline: "The maze is invisible. Pulse, memorise, move.",
-    controls: "Pad / arrows + Space to pulse",
+    controls: "D-pad · tap board to pulse",
     tech: ["Canvas 2D", "Maze generation", "Radial falloff", "Memory gameplay"],
     how: [
       "The maze is carved by a recursive-backtracker algorithm, so every run is a fresh, fully-connected labyrinth.",
@@ -120,7 +120,7 @@ const GAMES: GameMeta[] = [
   {
     id: "lantern", name: "Lantern Keeper", genre: "Darkness survival", accent: "#fb923c", icon: Flashlight,
     tagline: "Your light is shrinking. Feed it fireflies.",
-    controls: "Drag or WASD / arrows",
+    controls: "Drag to walk",
     tech: ["Canvas 2D", "Radial gradients", "Dynamic lighting", "Steering AI"],
     how: [
       "Darkness is a radial gradient with a transparent centre — one fillRect turns the whole scene into a pool of light.",
@@ -131,7 +131,7 @@ const GAMES: GameMeta[] = [
   {
     id: "mirror", name: "Mirror Twin", genre: "Dual control", accent: "#e879f9", icon: FlipHorizontal2,
     tagline: "One input, two bodies. Both must survive.",
-    controls: "Drag or WASD / arrows",
+    controls: "Drag — your twin mirrors you",
     tech: ["Canvas 2D", "Mirrored coordinates", "Spawn ramping", "Pointer Events"],
     how: [
       "The white twin has no state of its own — its position is just W minus yours, computed fresh every frame.",
@@ -142,7 +142,7 @@ const GAMES: GameMeta[] = [
   {
     id: "ink", name: "Ink Split", genre: "Shape shifter", accent: "#fb7185", icon: Droplets,
     tagline: "Split in two to slip the gaps. It costs ink.",
-    controls: "Drag to steer, tap / Space to split",
+    controls: "Drag to steer · SPLIT button",
     tech: ["Canvas 2D", "Procedural walls", "Circle collision", "Wobble animation"],
     how: [
       "Wall patterns are data — lists of gaps — and collision just asks whether each blob fits inside any gap.",
@@ -153,7 +153,7 @@ const GAMES: GameMeta[] = [
   {
     id: "glitch", name: "Glitch Runner", genre: "Chaos runner", accent: "#a3e635", icon: Bug,
     tagline: "Gravity flips. Controls swap. Adapt or die.",
-    controls: "Tap / Space jump, ↓ duck (until swapped)",
+    controls: "JUMP / DUCK buttons (until swapped)",
     tech: ["Canvas 2D", "Offscreen compositing", "Input remapping", "Screen tearing"],
     how: [
       "The scene renders to an offscreen canvas first, so the tear effect can blit it back in offset horizontal slices.",
@@ -164,7 +164,7 @@ const GAMES: GameMeta[] = [
   {
     id: "surfer", name: "Sound Surfer", genre: "Rhythm terrain", accent: "#facc15", icon: AudioWaveform,
     tagline: "The track is the terrain. Jump on the beat.",
-    controls: "Tap / Space, timed to the kick",
+    controls: "Tap on the beat",
     tech: ["Web Audio", "Beat grid maths", "Procedural terrain", "Timing judgement"],
     how: [
       "Terrain height is a sum of sine waves whose wavelengths are whole beats, so hills literally land on the music.",
@@ -175,7 +175,7 @@ const GAMES: GameMeta[] = [
   {
     id: "ghost", name: "Time Ghost", genre: "Race yourself", accent: "#c4b5fd", icon: Ghost,
     tagline: "Race the track, then race your own ghost.",
-    controls: "Tap / Space to jump ×2",
+    controls: "Tap to jump ×2",
     tech: ["Canvas 2D", "Replay recording", "localStorage", "Interpolation"],
     how: [
       "Your run is recorded as position samples 20 times a second and stored in localStorage between visits.",
@@ -186,7 +186,7 @@ const GAMES: GameMeta[] = [
   {
     id: "fold", name: "Paper Fold", genre: "Fold the level", accent: "#e0654a", icon: Origami,
     tagline: "Fold the page in half, ride the paper across.",
-    controls: "← → move, Space jump, F fold",
+    controls: "◀ ▶ · JUMP · FOLD buttons",
     tech: ["Canvas 2D", "Mirrored coordinates", "One-way platforms", "Level design"],
     how: [
       "Folding mirrors every right-half platform onto the left — the level geometry is one list, drawn two ways.",
@@ -197,7 +197,7 @@ const GAMES: GameMeta[] = [
   {
     id: "thief", name: "Colour Thief", genre: "Steal the colour", accent: "#ff3b6b", icon: Palette,
     tagline: "Steal colour to open doors. Grey the world.",
-    controls: "Drag, pad, or WASD",
+    controls: "Drag or pad",
     tech: ["Canvas 2D", "Colour interpolation", "Circle–rect collision", "Patrol AI"],
     how: [
       "Every colour in the room is mixed toward grey by a factor that grows with each theft — the world literally drains.",
@@ -208,7 +208,7 @@ const GAMES: GameMeta[] = [
   {
     id: "magnet", name: "Magnet Maze", genre: "Indirect control", accent: "#5ab4ff", icon: Magnet,
     tagline: "You can't steer. The magnets decide.",
-    controls: "Tap magnets, or keys 1–4",
+    controls: "Tap magnets to cycle them",
     tech: ["Canvas 2D", "Inverse-square forces", "Velocity damping", "Circle–rect physics"],
     how: [
       "Each magnet pulls or pushes with an inverse-square force, capped so close passes slingshot instead of exploding.",
@@ -219,7 +219,7 @@ const GAMES: GameMeta[] = [
   {
     id: "tide", name: "Tide Turner", genre: "Timed platformer", accent: "#2a9db8", icon: Waves,
     tagline: "The tide rises and falls. Time every jump.",
-    controls: "← → move, Space jump",
+    controls: "◀ ▶ · JUMP buttons",
     tech: ["Canvas 2D", "Sine tide cycle", "Moving platforms", "Ukiyo-e rendering"],
     how: [
       "Water level and raft height are both sine waves on the same clock, so the whole level breathes together.",
@@ -230,7 +230,7 @@ const GAMES: GameMeta[] = [
   {
     id: "shadow", name: "Shadow Match", genre: "Light & shadow", accent: "#f5c86b", icon: Contrast,
     tagline: "You move the lamp. The shadow obeys.",
-    controls: "Drag the lamp, Space to lock",
+    controls: "Drag lamp · LOCK button",
     tech: ["Canvas 2D", "Projective scaling", "Similarity scoring", "Pointer Events"],
     how: [
       "Shadow scale is inversely proportional to lamp distance — the same maths as a real projector.",
@@ -252,7 +252,7 @@ const GAMES: GameMeta[] = [
   {
     id: "night", name: "Night Shift", genre: "Rules flip", accent: "#818cf8", icon: SunMoon,
     tagline: "Every 10 seconds, day flips to night.",
-    controls: "← → move, Space jump",
+    controls: "◀ ▶ · JUMP buttons",
     tech: ["Canvas 2D", "Gravity reversal", "Phase-solid platforms", "Colour blending"],
     how: [
       "One boolean — night — flips gravity, which platforms are solid, and which spikes are deadly, all at once.",
@@ -263,7 +263,7 @@ const GAMES: GameMeta[] = [
   {
     id: "reverse", name: "Reverse Runner", genre: "Race backwards", accent: "#7dd3fc", icon: Rewind,
     tagline: "Run it, rewind it, dodge your own ghost.",
-    controls: "Tap / Space to jump ×2",
+    controls: "Tap to jump ×2",
     tech: ["Canvas 2D", "Replay recording", "VHS effects", "Interpolation"],
     how: [
       "Your outward run is sampled 20 times a second; the return leg replays it forwards, straight at you.",
@@ -274,7 +274,7 @@ const GAMES: GameMeta[] = [
   {
     id: "arrows", name: "Hit the Arrows", genre: "Archery", accent: "#e8a13a", icon: Target,
     tagline: "Aim, draw, loose — six levels, three difficulties.",
-    controls: "Drag to aim, hold to draw",
+    controls: "Drag to aim · hold DRAW",
     tech: ["Canvas 2D", "Projectile physics", "Wind drift", "Ring scoring"],
     how: [
       "Arrows are true projectiles: gravity pulls them down, wind pushes them sideways, power sets launch speed.",
@@ -285,7 +285,7 @@ const GAMES: GameMeta[] = [
   {
     id: "shooter", name: "Vector Strike", genre: "Shooting", accent: "#4ade80", icon: Crosshair,
     tagline: "Wireframe waves. Hold fire, keep flying.",
-    controls: "Drag to fly, hold FIRE",
+    controls: "Drag to fly and fire",
     tech: ["Canvas 2D", "Vector rendering", "Wave spawning", "Particle explosions"],
     how: [
       "Everything is stroked polylines with a glow pass — the 1980 vector-monitor look, no sprites at all.",
@@ -296,7 +296,7 @@ const GAMES: GameMeta[] = [
   {
     id: "zombie", name: "Dead End", genre: "Zombie survival", accent: "#a3b86b", icon: Biohazard,
     tagline: "Last one standing. Survive the horde.",
-    controls: "Drag / WASD move, hold FIRE",
+    controls: "Drag to move · hold FIRE",
     tech: ["Canvas 2D", "Steering + separation", "Wave system", "Auto-aim"],
     how: [
       "Zombies steer toward you with a separation force, so the horde surrounds instead of stacking into one blob.",
@@ -312,6 +312,8 @@ export function App() {
   const [sound, setSound] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [playMode, setPlayMode] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -353,12 +355,43 @@ export function App() {
 
   useEffect(() => { setSoundOn(sound); }, [sound]);
 
+  /* Mobile play mode: lock page scroll so thumbs steer the game, not the
+     page. Escape / the Lobby button exits; fullscreen is a bonus where
+     the browser allows it (not iPhone Safari, hence the guard). */
+  useEffect(() => {
+    document.body.classList.toggle("arcade-locked", playMode);
+    if (!playMode) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPlayMode(false); };
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFs);
+      document.body.classList.remove("arcade-locked");
+    };
+  }, [playMode]);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await stageRef.current?.requestFullscreen();
+    } catch { /* fullscreen unavailable — play mode still fills the screen */ }
+  };
+
   const meta = GAMES.find((g) => g.id === selected) ?? GAMES[0]!;
   const best = bestByGame.get(selected)?.score ?? 0;
 
   const pick = (id: GameId) => {
     setSelected(id);
-    stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // On phones, jump straight into the full-screen cabinet; on desktop
+    // keep the lobby + stage page as it was.
+    if (window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 820) {
+      setPlayMode(true);
+    } else {
+      requestAnimationFrame(() =>
+        stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
   };
 
   const onScore = (score: number, detail: string) => record.mutate({ game: selected, score, detail });
@@ -366,9 +399,9 @@ export function App() {
   return (
     <div className="starfield min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
-      <main className="mx-auto w-full max-w-5xl px-4 pb-16">
+      <main className="mx-auto w-full max-w-5xl px-3 pb-16 sm:px-4">
         {/* Marquee */}
-        <header className="pt-8 text-center sm:pt-12">
+        <header className="pt-6 text-center sm:pt-12">
           <div className="mb-3 flex items-center justify-center gap-2 text-[#fbbf24]">
             <Coins size={18} />
             <span className="text-xs font-bold tracking-[0.3em]">INSERT COIN · 24 CABINETS · NO QUARTERS NEEDED</span>
@@ -398,7 +431,7 @@ export function App() {
         </header>
 
         {/* Cabinet selector */}
-        <section aria-label="Choose a game" className="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <section aria-label="Choose a game" className="mt-7 grid grid-cols-2 gap-2.5 sm:mt-9 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
           {GAMES.map((g) => {
             const Icon = g.icon;
             const b = bestByGame.get(g.id);
@@ -424,19 +457,55 @@ export function App() {
 
         {/* Stage */}
         <section ref={stageRef} aria-label={`${meta.name} game stage`}
-          className="mt-6 scroll-mt-4 rounded-[28px] border border-[#2c2c57] bg-[#10102a]/90 p-4 shadow-[0_24px_60px_rgba(0,0,0,0.5)] sm:p-6"
-          style={{ boxShadow: `0 24px 60px rgba(0,0,0,0.5), inset 0 0 0 1px ${meta.accent}33, 0 0 44px ${meta.accent}22` }}>
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 className="font-display text-2xl font-black sm:text-3xl" style={{ color: meta.accent, textShadow: `0 0 22px ${meta.accent}77` }}>
+          className={playMode
+            ? "arcade-play"
+            : "mt-6 scroll-mt-4 rounded-[28px] border border-[#2c2c57] bg-[#10102a]/90 p-3 shadow-[0_24px_60px_rgba(0,0,0,0.5)] sm:p-6"}
+          style={playMode ? undefined
+            : { boxShadow: `0 24px 60px rgba(0,0,0,0.5), inset 0 0 0 1px ${meta.accent}33, 0 0 44px ${meta.accent}22` }}>
+          {playMode ? (
+            <div className="flex items-center gap-2 px-2 pt-2">
+              <button type="button" onClick={() => setPlayMode(false)}
+                className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[#2c2c57] bg-[#14142e] px-4 text-sm font-bold">
+                <X size={17} /> Lobby
+              </button>
+              <h2 className="font-display min-w-0 flex-1 truncate text-center text-base font-black sm:text-xl"
+                style={{ color: meta.accent, textShadow: `0 0 18px ${meta.accent}77` }}>
                 {meta.name}
               </h2>
-              <p className="mt-1 text-sm text-[#c9c6ee]">{meta.tagline}</p>
+              <button type="button" onClick={() => setSound((v) => !v)} aria-pressed={sound}
+                aria-label={sound ? "Mute sound" : "Unmute sound"}
+                className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#2c2c57] bg-[#14142e]">
+                {sound ? <Volume2 size={19} className="text-[#4ade80]" /> : <VolumeX size={19} className="text-[#9a97c3]" />}
+              </button>
+              {typeof document !== "undefined" && document.fullscreenEnabled && (
+                <button type="button" onClick={toggleFullscreen}
+                  aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                  className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#2c2c57] bg-[#14142e]">
+                  {isFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
+                </button>
+              )}
             </div>
-            <span className="rounded-full border border-[#2c2c57] bg-[#0d0d26] px-3 py-1.5 text-xs font-semibold text-[#c9c6ee]">
-              {meta.controls}
-            </span>
-          </div>
+          ) : (
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="font-display text-2xl font-black sm:text-3xl" style={{ color: meta.accent, textShadow: `0 0 22px ${meta.accent}77` }}>
+                  {meta.name}
+                </h2>
+                <p className="mt-1 text-sm text-[#c9c6ee]">{meta.tagline}</p>
+              </div>
+              <span className="flex items-center gap-2">
+                <span className="rounded-full border border-[#2c2c57] bg-[#0d0d26] px-3 py-1.5 text-xs font-semibold text-[#c9c6ee]">
+                  {meta.controls}
+                </span>
+                <button type="button" onClick={() => setPlayMode(true)}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#2c2c57] bg-[#14142e] px-3.5 text-xs font-bold">
+                  <Maximize2 size={15} /> Play full screen
+                </button>
+              </span>
+            </div>
+          )}
+
+          <div className="arcade-game">
 
           {selected === "breaker" && <Breaker key="breaker" accent={meta.accent} best={best} onScore={onScore} />}
           {selected === "blockfall" && <Blockfall key="blockfall" accent={meta.accent} best={best} onScore={onScore} />}
@@ -462,6 +531,7 @@ export function App() {
           {selected === "arrows" && <HitArrows key="arrows" accent={meta.accent} best={best} onScore={onScore} />}
           {selected === "shooter" && <VectorStrike key="shooter" accent={meta.accent} best={best} onScore={onScore} />}
           {selected === "zombie" && <DeadEnd key="zombie" accent={meta.accent} best={best} onScore={onScore} />}
+          </div>
         </section>
 
         {/* Under the hood + scoreboard */}

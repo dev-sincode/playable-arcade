@@ -310,7 +310,7 @@ export function TideTurner({ accent, best, onScore }: GameProps) {
   }, [jump]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="tide" items={[
         { label: "SHORE", value: `${hud.level} / ${LEVELS.length}`, color: "#1a6f8e" },
         { label: "SHELLS", value: hud.shells },
@@ -318,7 +318,7 @@ export function TideTurner({ accent, best, onScore }: GameProps) {
         { label: "SCORE", value: hud.score },
         { label: "BEST", value: Math.max(best, hud.score), color: "#b8860b" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-2xl border-2 border-[#b7d8d2] shadow-[0_12px_32px_rgba(18,69,107,0.35)]">
+      <div className="game-frame relative mx-auto w-full max-w-[640px] overflow-hidden rounded-2xl border-2 border-[#b7d8d2] shadow-[0_12px_32px_rgba(18,69,107,0.35)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Tide Turner game board"
           className="block h-auto w-full touch-none select-none" />
         {phase === "ready" && (
@@ -332,7 +332,7 @@ export function TideTurner({ accent, best, onScore }: GameProps) {
             actionLabel="Sail again" onAction={start} />
         )}
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] gap-2">
+      <div className="game-pads mx-auto flex w-full max-w-[640px] gap-2">
         <HoldButton theme="tide" label="Move left" onHold={(h) => { keys.current.left = h; }}>
           <ChevronLeft size={26} />
         </HoldButton>
@@ -345,7 +345,7 @@ export function TideTurner({ accent, best, onScore }: GameProps) {
           </span>
         </PadButton>
       </div>
-      <p className="text-center text-sm text-[#7fa8a0]">← → move · Space jump · watch the tide gauge before you leap</p>
+      <p className="game-hint text-center text-sm text-[#7fa8a0]">Hold ◀ ▶ to move, tap JUMP — watch the tide gauge before you leap · ← → and Space on keyboard</p>
     </div>
   );
 }

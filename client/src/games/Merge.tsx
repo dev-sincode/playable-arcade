@@ -128,22 +128,27 @@ export function Merge({ accent, best, onScore }: GameProps) {
   }, [doMove]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="pastel" items={[
         { label: "SCORE", value: score, color: "#db2777" },
         { label: "TOP TILE", value: maxTile || "—" },
         { label: "BEST", value: Math.max(best, score), color: "#d97706" },
       ]} />
-      <div className="relative mx-auto w-full max-w-[420px] overflow-hidden rounded-[32px] border-2 border-[#fbcfe8] bg-gradient-to-br from-[#fff7ed] via-[#fdf2f8] to-[#eef2ff] p-3 shadow-[0_10px_30px_rgba(244,114,182,0.25)]"
+      <div className="game-frame relative mx-auto w-full max-w-[420px] overflow-hidden rounded-[32px] border-2 border-[#fbcfe8] bg-gradient-to-br from-[#fff7ed] via-[#fdf2f8] to-[#eef2ff] p-3 shadow-[0_10px_30px_rgba(244,114,182,0.25)]"
         onPointerDown={(e) => { touchStart.current = { x: e.clientX, y: e.clientY }; }}
-        onPointerUp={(e) => {
-          const t = touchStart.current; touchStart.current = null;
+        onPointerMove={(e) => {
+          // Fire as soon as the swipe is clear (18px) instead of waiting for
+          // release; clearing the start makes it one move per swipe.
+          const t = touchStart.current;
           if (!t) return;
           const dx = e.clientX - t.x, dy = e.clientY - t.y;
-          if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+          touchStart.current = null;
           if (Math.abs(dx) > Math.abs(dy)) doMove(dx > 0 ? "right" : "left");
           else doMove(dy > 0 ? "down" : "up");
         }}
+        onPointerUp={() => { touchStart.current = null; }}
+        onPointerCancel={() => { touchStart.current = null; }}
         style={{ touchAction: "none" }}>
         <div className="grid grid-cols-4 gap-2.5" role="grid" aria-label="Merge 2048 board">
           {board.flatMap((row, y) => row.map((v, x) => {
@@ -178,7 +183,7 @@ export function Merge({ accent, best, onScore }: GameProps) {
           </div>
         )}
       </div>
-      <div className="mx-auto grid w-full max-w-[300px] grid-cols-3 gap-2">
+      <div className="game-pads mx-auto grid w-full max-w-[300px] grid-cols-3 gap-2">
         <span />
         <PadButton theme="pastel" label="Slide up" onPress={() => doMove("up")}><ChevronUp size={26} /></PadButton>
         <span />
@@ -186,7 +191,7 @@ export function Merge({ accent, best, onScore }: GameProps) {
         <PadButton theme="pastel" label="Slide down" onPress={() => doMove("down")}><ChevronDown size={26} /></PadButton>
         <PadButton theme="pastel" label="Slide right" onPress={() => doMove("right")}><ChevronRight size={26} /></PadButton>
       </div>
-      <div className="flex items-center justify-center gap-2">
+      <div className="game-extra flex items-center justify-center gap-2">
         <button type="button" onClick={newGame} className="inline-flex items-center gap-2 rounded-full border-2 border-[#fbcfe8] bg-[#fdf2f8] px-5 py-2 font-soft text-sm font-bold text-[#9d4edd] shadow-[0_3px_0_#fbcfe8]">
           <RotateCcw size={15} /> New game
         </button>
@@ -197,7 +202,7 @@ export function Merge({ accent, best, onScore }: GameProps) {
           </button>
         )}
       </div>
-      <p className="text-center font-soft text-sm font-semibold text-[#c084a8]">Swipe the board, use the pad, or arrow / WASD keys. Matching tiles merge and double.</p>
+      <p className="game-hint text-center font-soft text-sm font-semibold text-[#c084a8]">Swipe the board, use the pad, or arrow / WASD keys. Matching tiles merge and double.</p>
     </div>
   );
 }

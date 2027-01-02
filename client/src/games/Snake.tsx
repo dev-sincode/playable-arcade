@@ -106,7 +106,9 @@ export function Snake({ accent, best, onScore }: GameProps) {
     };
 
     const loop = (now: number) => {
-      const dt = now - last; last = now;
+      // Clamp dt so returning from a hidden tab doesn't fast-forward the
+      // snake into a wall.
+      const dt = Math.min(50, now - last); last = now;
       const s = st.current;
       if (phaseRef.current === "playing") {
         s.acc += dt;
@@ -134,28 +136,33 @@ export function Snake({ accent, best, onScore }: GameProps) {
   }, [start, turn]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="game-root flex flex-col gap-3">
       <Hud theme="nokia" items={[
         { label: "SCORE", value: hud.score },
         { label: "LENGTH", value: hud.length },
         { label: "BEST", value: Math.max(best, hud.score) },
       ]} />
-      <div className="relative mx-auto w-full max-w-[468px] overflow-hidden rounded-[28px] border-[6px] border-[#2e3a2c] bg-[#c7f0d8] shadow-[inset_0_0_24px_rgba(67,82,61,0.35)]">
+      <div className="game-frame relative mx-auto w-full max-w-[468px] overflow-hidden rounded-[28px] border-[6px] border-[#2e3a2c] bg-[#c7f0d8] shadow-[inset_0_0_24px_rgba(67,82,61,0.35)]">
         <canvas ref={canvasRef} width={W} height={H} aria-label="Snake Circuit game board"
           className="pixelated block h-auto w-full touch-none select-none"
           onPointerDown={(e) => { touchStart.current = { x: e.clientX, y: e.clientY }; }}
-          onPointerUp={(e) => {
-            const t = touchStart.current; touchStart.current = null;
+          onPointerMove={(e) => {
+            // Turn as soon as a swipe is clear (18px), then re-anchor so one
+            // continuous drag can queue a second turn (e.g. right then up).
+            const t = touchStart.current;
             if (!t || phaseRef.current !== "playing") return;
             const dx = e.clientX - t.x, dy = e.clientY - t.y;
             if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
             if (Math.abs(dx) > Math.abs(dy)) turn(Math.sign(dx), 0); else turn(0, Math.sign(dy));
-          }} />
+            touchStart.current = { x: e.clientX, y: e.clientY };
+          }}
+          onPointerUp={() => { touchStart.current = null; }}
+          onPointerCancel={() => { touchStart.current = null; }} />
         {phase === "ready" && <Overlay theme="nokia" accent={accent} title="SNAKE CIRCUIT" sub="Eat the blinking crosses to grow. Every bite makes you faster — walls and your own tail end the run." actionLabel="Insert coin · Play" onAction={start} />}
         {phase === "paused" && <Overlay theme="nokia" accent={accent} title="PAUSED" actionLabel="Resume" onAction={() => setPhase("playing")} />}
         {phase === "over" && <Overlay theme="nokia" accent={accent} title="CRASHED" sub={`Score ${hud.score} at length ${hud.length}.`} actionLabel="Play again" onAction={start} />}
       </div>
-      <div className="mx-auto grid w-full max-w-[300px] grid-cols-3 gap-2">
+      <div className="game-pads mx-auto grid w-full max-w-[300px] grid-cols-3 gap-2">
         <span />
         <PadButton theme="nokia" label="Move up" onPress={() => turn(0, -1)}><ChevronUp size={26} /></PadButton>
         <span />
@@ -168,7 +175,7 @@ export function Snake({ accent, best, onScore }: GameProps) {
         <PadButton theme="nokia" label="Move down" onPress={() => turn(0, 1)}><ChevronDown size={26} /></PadButton>
         <span />
       </div>
-      <p className="text-center font-lcd text-lg text-[#8fae9b]">Swipe, pad, or arrow / WASD keys</p>
+      <p className="game-hint text-center font-lcd text-lg text-[#8fae9b]">Swipe, pad, or arrow / WASD keys</p>
     </div>
   );
 }
